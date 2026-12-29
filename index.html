@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#143b36">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Adafruit Feed Reader</title>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><div><p class="eyebrow">Adafruit IO</p><h1>Feed reader</h1></div></div>
+      <button type="button" id="settings-toggle" class="secondary" aria-expanded="false" aria-controls="settings">Settings</button>
+    </header>
+
+    <section id="reading" class="card reading" aria-labelledby="reading-heading">
+      <div class="row"><h2 id="reading-heading">Latest reading</h2><span id="badge" role="status" class="badge neutral">Not configured</span></div>
+      <p id="feed-label" class="feed-label">Set up a feed to begin.</p>
+      <div id="value" class="value" aria-live="polite">—</div>
+      <dl>
+        <div><dt>Recorded at</dt><dd id="recorded">—</dd></div>
+        <div><dt>Last fetched</dt><dd id="fetched">—</dd></div>
+      </dl>
+      <button id="refresh" type="button" class="primary" disabled>Refresh data</button>
+      <p id="message" role="status" class="message">The latest value will be requested when you open this app or refresh it.</p>
+    </section>
+    <section class="card settings" id="settings" hidden aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Feed settings</h2>
+      <form id="config-form">
+        <label for="username">Adafruit IO username</label>
+        <input required id="username" name="username" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Your Adafruit username">
+        <label for="feed">Feed key</label>
+        <input required id="feed" name="feed" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="e.g. pump-status">
+        <label for="key">API key (optional for public feeds)</label>
+        <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter locally for a private test feed">
+        <p class="note">For this read-only prototype, a public, non-sensitive test feed needs no key. If using a private feed, a key entered here stays in this page's memory only; you must re-enter it after a full reload. Never use a main account key in publicly hosted code.</p>
+        <button class="primary" type="submit">Save &amp; fetch</button>
+        <button type="button" class="secondary full" id="clear">Clear settings</button>
+      </form>
+    </section>
+    <footer>Read-only prototype · No pump commands are sent.</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
