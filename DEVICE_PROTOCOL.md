@@ -110,6 +110,8 @@ On each successful execution or rejection, publish a fresh complete status snaps
 
 Use the server-generated Adafruit data record timestamp as heartbeat receipt time; the app does not require the ESP32's wall-clock time for this version. The app marks status recent up to 30 seconds old, stale at 30–60 seconds, and unreachable beyond 60 seconds. Publish only recent current snapshots; never backfill old reports in a way that makes them look like new heartbeats.
 
+The website disables both START and STOP, along with the duration input, whenever the pump status is unknown, stale, or offline. A reported fault blocks START but still permits STOP while status is recent. An independent physical cutoff is needed when communication fails.
+
 ## 4. Zephyr design
 
 - Relay-control state machine in a dedicated work queue or thread, serialized with timer events. The current firmware has no local switch input.
@@ -135,7 +137,7 @@ Keep the actual pump electrically disconnected or use a dedicated dummy test dev
 3. Wait for local timer expiry; verify GPIO OFF and status publish, with ACK sequence unchanged.
 4. Start again then press STOP; verify 1-0, immediate OFF, and new ACK.
 5. Test invalid duration and fault; verify rejection and no action.
-6. Disconnect Wi-Fi during a run; verify local timer stops relay. Verify START disables on stale status and reconnection never restarts relay.
+6. Disconnect Wi-Fi during a run; verify local timer stops relay. Verify both website controls disable on stale status and reconnection never restarts relay.
 7. Reset during a run; verify pin safe OFF, new boot_id and no replay.
 8. Test duplicate delivery/reconnect and command timeouts; verify no extension or automatic retransmission.
 9. Confirm STOP works independently of the app, then run a sustained reliability test before connecting the real pump.

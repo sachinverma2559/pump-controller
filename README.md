@@ -9,7 +9,8 @@ A plain HTML/CSS/JavaScript PWA for ESP32-C3 and Adafruit IO. No Android SDK, fr
 - Relay 2–4 command formats are implemented in `buildCommand()`, but their UI controls and network writes are disabled.
 - Distinguishes cloud acceptance from a matching device ACK and latest relay status; records unresolved command outcome across reloads on this browser. Never sends a command on launch, reconnect, timeout or background polling.
 - Optional remembered API key for auto login; stored only in local browser storage after explicit opt-in. Not a secure vault. Use a dedicated Adafruit account on a trusted device. Do not commit credentials. For production, place an authenticated backend between the frontend and Adafruit.
-- Live command sending is disabled by default. START is gated until the device reports fresh valid v1 status, OFF state, fault 0, and no pending command. STOP is best-effort and allowed even with stale/unknown status when explicitly enabled and authenticated.
+- Live command sending is disabled by default. START requires recent valid v1 status, OFF state, fault 0, and no pending command. STOP remains available during a reported fault but is disabled when status is offline or unknown.
+- The connection card shows the latest device report time. A green check marks a reported running pump; a red X marks a failed command; an octagonal overlay locks the controls while pump status is unknown.
 - Current legacy integer 0/1 data is shown in diagnostics but is never interpreted as pump state.
 
 ## Setup and test
@@ -42,4 +43,4 @@ Never add any API keys, .env files, or browser credentials. Alternatively use th
 
 GitHub Pages: Settings > Pages > Deploy from a branch > main > / (root) > Save. Wait for the Pages workflow under Actions. A private repository on GitHub Free cannot host GitHub Pages; you must keep it public, use a supported plan, or use a different host. If switching visibility, you may need to re-enable Pages.
 
-The service worker uses network-first app-shell caching; API reads and commands are never cached. If an old PWA is still displayed after deployment, reload the app or close and reopen it after the old service worker releases.
+The service worker uses network-first app-shell caching; API reads and commands are never cached. Publish `index.html`, `app.js`, `api.js`, `protocol.js`, `styles.css`, and `sw.js` together on the Pages branch. The page requests versioned asset URLs so an older cached script cannot be paired with newer markup. After deployment, close and reopen the installed app or hard refresh the page to release an older service worker.

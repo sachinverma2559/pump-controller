@@ -1,5 +1,5 @@
-import { feedUrl, getLatest, postCommand, buildCommand, MAX_RUN_SECONDS, ApiError } from './api.js';
-import { parseStatus, availability, canStart, makePending, matchAck, pendingMessage, ACK_TIMEOUT_MS } from './protocol.js';
+import { feedUrl, getLatest, postCommand, buildCommand, MAX_RUN_SECONDS, ApiError } from './api.js?v=4';
+import { parseStatus, availability, canStart, makePending, matchAck, pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=4';
 
 const $ = id => document.getElementById(id);
 const SETTINGS = 'pump-controller-v2-settings';
@@ -70,7 +70,8 @@ function startAllowed(ignoreSending=false) {
     busy:!ignoreSending&&sending,pending,now:Date.now()});
 }
 function stopAllowed() {
-  return Boolean(configured() && config.key && config.enabled && !sending);
+  return Boolean(configured() && config.key && config.enabled && !sending && fetchOk && status &&
+    availability(record).code==='recent');
 }
 function finish(kind,message,command=pending?.command) {
   outcome={kind,message,command:command??'',at:Date.now()};
@@ -92,6 +93,8 @@ function render() {
   const confirmed=fresh && Boolean(status);
   const age=ageText(a.ageMs);
   $('recorded').textContent=record?formatDate(record.recordedAt)+(age?' ('+age+')':''):'—';
+  $('connection-time').textContent=record?.recordedAt?
+    'Last report: '+formatDate(record.recordedAt)+(age?' · '+age:''):'No device report yet';
   $('fetched').textContent=formatDate(fetchedAt);
   $('status-feed-label').textContent=config.statusFeed||'—';
   $('command-feed-label').textContent=config.commandFeed||'—';
@@ -123,19 +126,22 @@ function render() {
   }
   $('pump-state').textContent=confirmed?(status.relays[0]?'Pump ON':'Pump OFF'):'Unknown';
   $('pump-state').className='pump-state '+(confirmed?(status.relays[0]?'on':'off'):'unknown');
+  $('pump-on-symbol').hidden=!(confirmed&&status.relays[0]===1);
+  $('unknown-cover').hidden=confirmed;
   $('remaining').textContent=confirmed?(status.relays[0]?
     'Last reported remaining: '+status.remainingSeconds+' seconds.':'Pump was reported OFF.'):
     (status?'Last reported relay 1: '+(status.relays[0]?'ON':'OFF')+'. Current state unverified.':'Waiting for valid firmware status.');
   const duration=Number($('minutes').value)*60;
   const validDuration=Number.isInteger(duration)&&duration>=1&&duration<=MAX_RUN_SECONDS;
+  $('minutes').disabled=!confirmed;
   $('start').disabled=!startAllowed()||!validDuration||Boolean(pending);
-  $('stop').disabled=!stopAllowed()||Boolean(pending);
+  $('stop').disabled=!stopAllowed();
   $('refresh').disabled=!configured()||Boolean(activeRead)||Date.now()<rateLimitUntil;
   if(sending) $('control-hint').textContent='Sending request. Use physical STOP if urgent.';
   else if(!config.enabled) $('control-hint').textContent='Live control is disabled. Enable it in Settings after firmware testing.';
   else if(!config.key) $('control-hint').textContent='Enter an API key to enable control.';
-  else if(pending) $('control-hint').textContent='Waiting for acknowledgement. STOP remains available.';
-  else if(!confirmed) $('control-hint').textContent='START is blocked until a recent valid status is received. STOP is best-effort.';
+  else if(!confirmed) $('control-hint').textContent='START and STOP are locked until a recent valid device status is received.';
+  else if(pending) $('control-hint').textContent='Waiting for acknowledgement. STOP remains available while status is recent.';
   else if(status.fault!==0) $('control-hint').textContent='Device reported fault '+status.fault+'. START is blocked.';
   else if(status.relays[0]) $('control-hint').textContent='Pump is already reported ON. Stop it before another start.';
   else if(!validDuration) $('control-hint').textContent='Enter a whole number of minutes between 1 and 60.';
@@ -147,14 +153,15 @@ function render() {
       pending.postState==='accepted'?'Adafruit stored the command. Waiting for a matching device report.':
       'The POST outcome is uncertain. Waiting for device feedback; no automatic retry.';
   } else if(outcome) {
-    const labels={matched:'Device ACK',rejected:'✕ Failed',timeout:'✕ Failed',unknown:'✕ Failed',failed:'✕ Failed'};
-    badge('ack-badge',labels[outcome.kind]??'✕ Failed',outcome.kind==='matched'?'success':outcome.kind==='rejected'||outcome.kind==='failed'||outcome.kind==='timeout'?'error':'pending');
+    const labels={matched:'Device ACK',rejected:'Failed',timeout:'Outcome unknown',unknown:'Outcome unknown',failed:'Failed'};
+    badge('ack-badge',labels[outcome.kind]??'Outcome unknown',outcome.kind==='matched'?'success':outcome.kind==='rejected'||outcome.kind==='failed'?'error':'pending');
     $('command-text').textContent='Command: '+(outcome.command||'—')+' · '+formatDate(outcome.at);
     $('ack-message').textContent=outcome.message;
     $('ack-dismiss').hidden=false;
   } else {
     badge('ack-badge','None');$('command-text').textContent='No command sent.';$('ack-message').textContent='';
   }
+  $('command-symbol').hidden=!(outcome && (outcome.kind==='rejected'||outcome.kind==='failed'));
   const loadingCommand=pending?.command??(sending?sendingCommand:null);
   $('start').classList.toggle('is-loading',loadingCommand!==null&&loadingCommand!=='1-0');
   $('stop').classList.toggle('is-loading',loadingCommand==='1-0');

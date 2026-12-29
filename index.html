@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=4">
   <title>Water Pump Controller</title>
 </head>
 <body>
@@ -20,21 +20,33 @@
 
   <section class="card connection" aria-label="Connection">
     <div class="row"><h2>Device connection</h2></div>
-    <div id="badge" role="status" class="connection-status neutral"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Not configured</span></div>
+    <div id="badge" role="status" class="connection-status neutral">
+      <div class="connection-main"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Not configured</span></div>
+      <small id="connection-time" class="connection-time">No device report yet</small>
+    </div>
     <p id="message" role="status" class="message">Configure the feeds to begin.</p>
     <button id="refresh" class="secondary full" type="button" disabled>Refresh status</button>
   </section>
 
   <section class="card pump" aria-labelledby="pump-heading">
     <div class="row"><h2 id="pump-heading">Relay 1 · Water pump</h2><span id="relay-1-status" class="badge neutral">Unknown</span></div>
-    <div id="pump-state" class="pump-state" aria-live="polite">Unknown</div>
-    <p id="remaining" class="message">Waiting for a device status report.</p>
-    <label for="minutes">Running duration (minutes)</label>
-    <div class="duration"><input id="minutes" type="number" inputmode="numeric" min="1" max="60" step="1" value="1" required><span>min</span></div>
-    <div class="actions"><button id="start" class="primary" type="button" disabled>START / चालू</button><button id="stop" class="danger" type="button" disabled>STOP / बंद</button></div>
-    <p id="control-hint" class="message">Control requires a recent, valid firmware status report.</p>
+    <div class="control-stage" id="control-stage">
+      <div class="pump-visual" aria-hidden="true"><span id="pump-on-symbol" class="pump-on-symbol" hidden>✓</span></div>
+      <div id="pump-state" class="pump-state" aria-live="polite">Unknown</div>
+      <p id="remaining" class="message">Waiting for a device status report.</p>
+      <label for="minutes">Running duration (minutes)</label>
+      <div class="duration"><input id="minutes" type="number" inputmode="numeric" min="1" max="60" step="1" value="1" required><span>min</span></div>
+      <div class="actions"><button id="start" class="primary" type="button" disabled>START / चालू</button><button id="stop" class="danger" type="button" disabled>STOP / बंद</button></div>
+      <p id="control-hint" class="message">Control requires a recent, valid firmware status report.</p>
+      <div id="unknown-cover" class="unknown-cover" role="status">
+        <div class="unknown-octagon" aria-hidden="true">?</div>
+        <strong>Pump status unknown</strong>
+        <span>Controls are locked until a recent device report arrives.</span>
+      </div>
+    </div>
     <section class="ack-panel" id="command-panel" aria-label="Last command">
       <div class="row"><h3>Last command</h3><span class="badge neutral" id="ack-badge">None</span></div>
+      <div id="command-symbol" class="command-symbol" hidden><span class="failure-triangle" aria-hidden="true"><span>×</span></span><strong>Command failed</strong></div>
       <p id="command-text" class="message">No command sent.</p>
       <p id="ack-message" class="message" role="status"></p>
       <button type="button" class="secondary ack-dismiss" id="ack-dismiss" hidden>Dismiss</button>
@@ -63,7 +75,7 @@
       <label class="check"><input id="remember" type="checkbox"> Remember key on this device (auto login)</label>
       <p class="note">Opt-in only. The key will be stored in this browser's local storage, which is not a secure vault. Use a dedicated Adafruit account and a trusted device. Never commit your key to Git. Leaving this unchecked keeps the key in memory only.</p>
       <label class="check"><input id="enable-control" type="checkbox"> Enable live command sending</label>
-      <p class="note">Only enable after testing the device firmware with the pump disconnected. STOP is best-effort even if the device is unreachable.</p>
+      <p class="note">Only enable after testing the device firmware with the pump disconnected. Both controls lock when device status is unknown or offline.</p>
       <p id="settings-error" class="error-text" role="alert"></p>
       <button class="primary" type="submit">Save &amp; fetch</button>
       <button type="button" class="secondary full" id="clear">Clear saved settings</button>
@@ -75,8 +87,8 @@
     <dl><div><dt>Last device report</dt><dd id="recorded">—</dd></div><div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
     <p class="message">Raw latest status payload</p><pre id="raw">—</pre>
   </details>
-  <footer>Manual start only · Use the physical STOP control if communication fails.</footer>
+  <footer>Manual start only · Provide an independent physical cutoff for communication failures.</footer>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
