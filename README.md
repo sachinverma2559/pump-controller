@@ -1,23 +1,44 @@
-# Adafruit Feed Reader
+# Water Pump Controller v2
 
-Read-only, installable web app for testing an Adafruit IO GET endpoint. No framework, server, compilation, pump commands or automatic polling.
+A plain HTML/CSS/JavaScript PWA for ESP32-C3 and Adafruit IO. No Android SDK, framework, bundler, or package dependencies.
 
-## Use
-1. Open the deployed HTTPS site.
-2. Enter an Adafruit IO username and feed **key**.
-3. Prefer a public, non-sensitive test feed. For a private test feed, enter the API key locally; it is held in page memory only and cleared by a full reload.
-4. Save & fetch. Opening, reloading or returning to the app triggers a fresh GET when feed settings are saved. Refresh data also fetches immediately.
-5. The recorded timestamp is the feed data's timestamp; the fetch timestamp is the browser's time of retrieval. Neither proves that a controller is currently reachable.
+## What changed
+- **GET** latest status from `pump-input` on open, refresh, return to foreground, and every 5 seconds while visible (1 second while waiting for ACK).
+- **POST** a manual relay-1 time command (`1-20` for 20 seconds) or `1-0` for STOP to `pump-command`.
+- Relay 2–4 command formats are implemented in `buildCommand()`, but their UI controls and network writes are disabled.
+- Distinguishes cloud acceptance from a matching device ACK and latest relay status; records unresolved command outcome across reloads on this browser. Never sends a command on launch, reconnect, timeout or background polling.
+- Optional remembered API key for auto login; stored only in local browser storage after explicit opt-in. Not a secure vault. Use a dedicated Adafruit account on a trusted device. Do not commit credentials. For production, place an authenticated backend between the frontend and Adafruit.
+- Live command sending is disabled by default. START is gated until the device reports fresh valid v1 status, OFF state, fault 0, and no pending command. STOP is best-effort and allowed even with stale/unknown status when explicitly enabled and authenticated.
+- Current legacy integer 0/1 data is shown in diagnostics but is never interpreted as pump state.
 
-## API
-GET https://io.adafruit.com/api/v2/{username}/feeds/{feed-key}/data/last
+## Setup and test
+Read DEVICE_PROTOCOL.md first. Implement the firmware contract. Use a dummy feed/bench relay with real pump disconnected to test. Open the app, enter username and feed names, enter test API key locally, and optionally choose Remember key on this device. Enable live command sending only when ready. Save & fetch.
 
-A private feed uses the X-AIO-Key header. No API key is stored in source, the service worker cache, URL or local storage. Username and feed key are saved in local storage on the user's device. A successful GET is not a pump execution acknowledgement. The app has no writes.
+**Never place real account keys in source code or Git.** The settings opt-in is for a personal prototype: same-origin scripts and browser compromise can read stored keys. Use a scoped/dedicated account and a server-side proxy for production. The API key is sent only in the HTTPS X-AIO-Key header and never in URL.
 
-## GitHub Pages
-Make a dedicated repository, place these files at the repository root, and in Settings > Pages select Deploy from a branch, main, / (root). The URL is https://USERNAME.github.io/REPOSITORY/. On Android, Chrome's Install app or Add to Home screen option enables the launcher shortcut, subject to browser support.
+## REST API
+- GET https://io.adafruit.com/api/v2/{username}/feeds/pump-input/data/last
+- POST https://io.adafruit.com/api/v2/{username}/feeds/pump-command/data
+- POST JSON body: {"value":"1-20"} or {"value":"1-0"}
 
-## Local testing
-Run `npm test` (no dependencies). For a local UI preview, run `python3 -m http.server 8000` from this directory and open http://localhost:8000. If the browser blocks cross-origin API requests, inspect the error and use an authenticated server-side proxy rather than disabling browser security.
+Cloud acceptance is not device execution. A matching device ACK is best-effort with the legacy string format; if unconfirmed, the UI says unknown and will not retry automatically. See DEVICE_PROTOCOL.md for details.
 
-For real pump control, use an authenticated backend and device-side safety checks. Never put an account-wide Adafruit IO key in publicly hosted code.
+## Local development
+Run `npm test` (Node 18+). Tests use mocks, never real commands. To serve the UI:
+```bash
+python -m http.server 8000
+```
+Open http://localhost:8000. To test on another phone, use HTTPS deployment for installability. Do not disable browser security if a CORS issue occurs.
+
+## Manual Git update
+Extract all files from the ZIP into the existing cloned repository root, replacing the old app files. Do not add a nested directory. Verify `git status` and run `npm test`. Then use:
+```bash
+git add index.html styles.css app.js api.js protocol.js manifest.webmanifest sw.js icon.svg package.json api.test.js protocol.test.js app.test.js README.md DEVICE_PROTOCOL.md .nojekyll
+git commit -m "Add timed pump control and device status protocol"
+git push origin main
+```
+Never add any API keys, .env files, or browser credentials. Alternatively use the GitHub Add file > Upload files UI, uploading the extracted root files, not the ZIP itself.
+
+GitHub Pages: Settings > Pages > Deploy from a branch > main > / (root) > Save. Wait for the Pages workflow under Actions. A private repository on GitHub Free cannot host GitHub Pages; you must keep it public, use a supported plan, or use a different host. If switching visibility, you may need to re-enable Pages.
+
+The service worker uses network-first app-shell caching; API reads and commands are never cached. If an old PWA is still displayed after deployment, reload the app or close and reopen it after the old service worker releases.

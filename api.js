@@ -1,29 +1,69 @@
-export function feedUrl(username, feed) {
-  const u = String(username ?? '').trim();
-  const f = String(feed ?? '').trim();
+// Adafruit IO v2 API. All credentials are supplied at runtime.
+export const API_ORIGIN = 'https://io.adafruit.com';
+export const MAX_RUN_SECONDS = 300; // Must also be enforced independently in firmware.
+
+export function feedUrl(username, feed, last = true) {
+  const u = String(username ?? '').trim(), f = String(feed ?? '').trim();
   if (!/^[a-zA-Z0-9_-]+$/.test(u)) throw new Error('Enter a valid Adafruit IO username.');
-  if (!/^[a-zA-Z0-9_.-]+$/.test(f)) throw new Error('Enter a valid feed key, not its display name.');
-  return 'https://io.adafruit.com/api/v2/' + encodeURIComponent(u) +
-    '/feeds/' + encodeURIComponent(f) + '/data/last';
+  if (!/^[a-zA-Z0-9_.-]+$/.test(f)) throw new Error('Enter a valid Adafruit feed key.');
+  return API_ORIGIN + '/api/v2/' + encodeURIComponent(u) + '/feeds/' +
+    encodeURIComponent(f) + '/data' + (last ? '/last' : '');
 }
-export async function getLatest({ username, feed, key = '' }, fetchImpl = globalThis.fetch, signal) {
-  const headers = { Accept: 'application/json' };
-  if (key.trim()) headers['X-AIO-Key'] = key.trim();
-  const response = await fetchImpl(feedUrl(username, feed), {
-    method: 'GET', headers, signal, cache: 'no-store', credentials: 'omit', redirect: 'error'
-  });
-  if (!response.ok) {
-    const messages = {
-      401: 'Authentication required. Check the API key or use a public test feed.',
-      403: 'Access denied. Verify the feed permissions and API key.',
-      404: 'Feed or reading not found. Check the username, feed key, and whether a value exists.',
-      429: 'Too many requests. Wait a moment before refreshing.'
-    };
-    throw new Error(messages[response.status] || 'Adafruit IO returned HTTP ' + response.status + '.');
+
+export class ApiError extends Error {
+  constructor(status) {
+    const messages = {400:'Invalid request.', 401:'Authentication required. Check your Adafruit API key.',
+      403:'Access denied. Check feed permissions.',404:'Feed or reading not found.',
+      429:'Adafruit rate limit reached. Please wait.'};
+    super(messages[status] ?? 'Adafruit returned HTTP ' + status + '.');
+    this.status = status;
   }
-  const data = await response.json();
-  if (!data || !Object.hasOwn(data, 'value') || data.value === null)
-    throw new Error('The feed did not return a valid reading.');
-  return { value: typeof data.value === 'string' ? data.value : JSON.stringify(data.value),
-    recordedAt: data.created_at || null };
+}
+
+function requestOptions(key, signal, method = 'GET') {
+  const headers = { Accept: 'application/json' };
+  if (key?.trim()) headers['X-AIO-Key'] = key.trim();
+  return {method, headers, signal, cache:'no-store', credentials:'omit', redirect:'error'};
+}
+
+function record(data) {
+  if (!data || !Object.hasOwn(data,'value') || data.value === null)
+    throw new Error('Adafruit did not return a valid feed record.');
+  return {
+    id: data.id == null ? null : String(data.id),
+    value: typeof data.value === 'string' ? data.value : JSON.stringify(data.value),
+    recordedAt: data.created_at || null
+  };
+}
+
+export async function getLatest({username, feed, key = ''}, fetchImpl = globalThis.fetch, signal) {
+  const response = await fetchImpl(feedUrl(username,feed),requestOptions(key,signal));
+  if (!response.ok) throw new ApiError(response.status);
+  return record(await response.json());
+}
+
+export function buildCommand(relay, value) {
+  if (!Number.isInteger(relay) || relay < 1 || relay > 4) throw new Error('Invalid relay.');
+  if (!Number.isInteger(value)) throw new Error('Enter a whole number.');
+  if (relay === 1 && (value < 0 || value > MAX_RUN_SECONDS))
+    throw new Error('Duration must be 1–' + MAX_RUN_SECONDS + ' seconds (0 is STOP).');
+  if (relay > 1 && value !== 0 && value !== 1) throw new Error('State must be 0 or 1.');
+  return relay + '-' + value;
+}
+
+export async function postCommand({username, feed, key}, command, fetchImpl = globalThis.fetch, signal) {
+  if (!key?.trim()) throw new Error('An API key is required to send commands.');
+  // Relays 2–4 have a defined format but are intentionally not enabled.
+  if (typeof command !== 'string' || !/^1-(0|[1-9][0-9]*)$/.test(command) ||
+      buildCommand(1, Number(command.slice(2))) !== command)
+    throw new Error('Only valid relay 1 commands are enabled.');
+  const options = requestOptions(key,signal,'POST');
+  options.headers['Content-Type']='application/json';
+  options.body=JSON.stringify({value:command});
+  // Never retry or queue a POST automatically.
+  const response=await fetchImpl(feedUrl(username,feed,false),options);
+  if (!response.ok) throw new ApiError(response.status);
+  const receipt=record(await response.json());
+  if (receipt.value !== command) throw new Error('Unexpected cloud receipt; execution is unconfirmed.');
+  return receipt;
 }
