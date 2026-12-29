@@ -25,7 +25,7 @@ The complete payload is an ASCII string. No JSON is expected on the MQTT command
 | `3-1` / `3-0` | Relay 3 ON/OFF (app disabled) |
 | `4-1` / `4-0` | Relay 4 ON/OFF (app disabled) |
 
-Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–60 seconds for timed START, and 0 only for STOP. The app and firmware independently enforce the 60-second cap. Relays 2–4 remain disabled at firmware level until intentionally commissioned.
+Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–3600 seconds for timed START, and 0 only for STOP. The app accepts whole minutes and converts them to seconds; the firmware independently enforces the 60-minute cap. Relays 2–4 remain disabled at firmware level until intentionally commissioned.
 
 STOP must be legal even if the pump is already OFF or the controller is experiencing a fault. START must be rejected during a fault, while already running, or if required safeguards are unavailable. A duplicate START during an existing run must not extend or restart its timer.
 

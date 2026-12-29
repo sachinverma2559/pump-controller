@@ -23,7 +23,8 @@ test('all four relay command formats implemented',()=>{
   for(let n=2;n<=4;n++){assert.equal(buildCommand(n,1),n+'-1');assert.equal(buildCommand(n,0),n+'-0');}
 });
 test('invalid command values rejected',()=>{
-	assert.equal(MAX_RUN_SECONDS,60);
+	assert.equal(MAX_RUN_SECONDS,3600);
+  assert.equal(buildCommand(1,3600),'1-3600');
   for(const v of [-1,1.5,MAX_RUN_SECONDS+1,NaN])assert.throws(()=>buildCommand(1,v));
   assert.throws(()=>buildCommand(2,20)); assert.throws(()=>buildCommand(5,1));
 });

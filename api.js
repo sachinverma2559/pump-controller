@@ -1,6 +1,6 @@
 // Adafruit IO v2 API. All credentials are supplied at runtime.
 export const API_ORIGIN = 'https://io.adafruit.com';
-export const MAX_RUN_SECONDS = 60; // Independently enforced in firmware.
+export const MAX_RUN_SECONDS = 3600; // 60 minutes; independently enforced in firmware.
 
 export function feedUrl(username, feed, last = true) {
   const u = String(username ?? '').trim(), f = String(feed ?? '').trim();

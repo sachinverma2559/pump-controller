@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',async()=>{
   const elements=new Map();
   const fakeElement=id=>{
-    if(!elements.has(id))elements.set(id,{id,value:id==='seconds'?'20':'',hidden:false,checked:false,disabled:false,
-      textContent:'',className:'',handlers:{},setAttribute(){},addEventListener(type,handler){this.handlers[type]=handler;}});
+    if(!elements.has(id))elements.set(id,{id,value:id==='minutes'?'1':'',hidden:false,checked:false,disabled:false,
+      textContent:'',className:'',handlers:{},classList:{toggle(){},remove(){}},setAttribute(){},addEventListener(type,handler){this.handlers[type]=handler;}});
     return elements.get(id);
   };
   const storage=new Map([['pump-controller-v2-settings',JSON.stringify({
@@ -39,7 +39,7 @@ test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',a
     await fakeElement('start').handlers.click();
     await settle();
     assert.equal(requests.filter(x=>x.method==='POST').length,1);
-    assert.equal(requests.find(x=>x.method==='POST').body,'{"value":"1-20"}');
+    assert.equal(requests.find(x=>x.method==='POST').body,'{"value":"1-60"}');
     assert.equal(fakeElement('pump-state').textContent,'Pump ON');
     assert.equal(fakeElement('ack-badge').textContent,'Device ACK');
     assert.equal(fakeElement('start').disabled,true);

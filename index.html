@@ -19,11 +19,8 @@
   </header>
 
   <section class="card connection" aria-label="Connection">
-    <div class="row"><h2>Device connection</h2><span id="badge" role="status" class="badge neutral">Not configured</span></div>
-    <dl>
-      <div><dt>Last device report</dt><dd id="recorded">—</dd></div>
-      <div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div>
-    </dl>
+    <div class="row"><h2>Device connection</h2></div>
+    <div id="badge" role="status" class="connection-status neutral"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Not configured</span></div>
     <p id="message" role="status" class="message">Configure the feeds to begin.</p>
     <button id="refresh" class="secondary full" type="button" disabled>Refresh status</button>
   </section>
@@ -32,14 +29,15 @@
     <div class="row"><h2 id="pump-heading">Relay 1 · Water pump</h2><span id="relay-1-status" class="badge neutral">Unknown</span></div>
     <div id="pump-state" class="pump-state" aria-live="polite">Unknown</div>
     <p id="remaining" class="message">Waiting for a device status report.</p>
-    <label for="seconds">Running duration (seconds)</label>
-    <div class="duration"><input id="seconds" type="number" inputmode="numeric" min="1" max="60" step="1" value="20" required><span>sec</span></div>
+    <label for="minutes">Running duration (minutes)</label>
+    <div class="duration"><input id="minutes" type="number" inputmode="numeric" min="1" max="60" step="1" value="1" required><span>min</span></div>
     <div class="actions"><button id="start" class="primary" type="button" disabled>START / चालू</button><button id="stop" class="danger" type="button" disabled>STOP / बंद</button></div>
     <p id="control-hint" class="message">Control requires a recent, valid firmware status report.</p>
     <section class="ack-panel" id="command-panel" aria-label="Last command">
       <div class="row"><h3>Last command</h3><span class="badge neutral" id="ack-badge">None</span></div>
       <p id="command-text" class="message">No command sent.</p>
       <p id="ack-message" class="message" role="status"></p>
+      <button type="button" class="secondary ack-dismiss" id="ack-dismiss" hidden>Dismiss</button>
     </section>
   </section>
 
@@ -74,7 +72,7 @@
 
   <details class="card diagnostics">
     <summary>Device diagnostics</summary>
-    <dl><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
+    <dl><div><dt>Last device report</dt><dd id="recorded">—</dd></div><div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
     <p class="message">Raw latest status payload</p><pre id="raw">—</pre>
   </details>
   <footer>Manual start only · Use the physical STOP control if communication fails.</footer>
