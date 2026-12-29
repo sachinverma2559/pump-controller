@@ -9,7 +9,7 @@ Use the exact Adafruit IO username configured in the app.
 | ESP32 subscribes | `<username>/feeds/pump-command` |
 | ESP32 publishes | `<username>/feeds/pump-input` |
 
-Use MQTT over TLS (8883), QoS 1 where supported, a unique client ID, clean session, and subscribe again after every successful connection. Do not request the old command via `/get`; never restore or replay an old START after reboot or reconnect.
+The current deployment uses MQTT over TCP (1883); TLS is deferred. Use QoS 1 where supported, a unique client ID, clean session, and subscribe again after every successful connection. Do not request the old command via `/get`; never restore or replay an old START after reboot or reconnect.
 
 The PWA uses HTTPS GET on the status feed and HTTPS POST on the command feed. Adafruit IO bridges feed data to MQTT subscribers.
 
@@ -25,7 +25,7 @@ The complete payload is an ASCII string. No JSON is expected on the MQTT command
 | `3-1` / `3-0` | Relay 3 ON/OFF (app disabled) |
 | `4-1` / `4-0` | Relay 4 ON/OFF (app disabled) |
 
-Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–300 seconds for timed START, and 0 only for STOP. The app's cap is 300 seconds; firmware MUST independently enforce a suitable tested hardware-safe limit; a lower firmware maximum may be appropriate. Relays 2–4 should remain disabled at firmware level until intentionally commissioned.
+Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–60 seconds for timed START, and 0 only for STOP. The app and firmware independently enforce the 60-second cap. Relays 2–4 remain disabled at firmware level until intentionally commissioned.
 
 STOP must be legal even if the pump is already OFF or the controller is experiencing a fault. START must be rejected during a fault, while already running, or if required safeguards are unavailable. A duplicate START during an existing run must not extend or restart its timer.
 
@@ -104,18 +104,20 @@ Example after accepting STOP `1-0`:
 | last_command | Exact last handled command string, or empty before any command was handled this boot. |
 | ack_result | `NONE` only before first command, `OK` only after GPIO action and timer setup completed, or `REJECTED` if command validation/safety failed. |
 
+Current fault codes: `1` means the low-water input is open or unreadable; `2` means a GPIO write failed. The relay state is the commanded GPIO output state, because no physical feedback sensor is fitted. The BOOT button does not act as a local STOP.
+
 On each successful execution or rejection, publish a fresh complete status snapshot immediately. Publish immediately on output change, timer expiry, fault/clear, boot, and MQTT reconnect. Publish the same complete snapshot every 15 seconds as heartbeat, including the latest ACK fields until a new command is processed. The latest status must reflect the actual output state when published.
 
 Use the server-generated Adafruit data record timestamp as heartbeat receipt time; the app does not require the ESP32's wall-clock time for this version. The app marks status recent up to 30 seconds old, stale at 30–60 seconds, and unreachable beyond 60 seconds. Publish only recent current snapshots; never backfill old reports in a way that makes them look like new heartbeats.
 
 ## 4. Zephyr design
 
-- Relay-control state machine in a dedicated work queue or thread, serialized with local switch and timer events.
+- Relay-control state machine in a dedicated work queue or thread, serialized with timer events. The current firmware has no local switch input.
 - Network thread parses a received command, passes validated command to the control state machine. Do not hold a socket or network lock during relay timing.
 - Relay 1 starts only on a fresh explicit manual command. Set state ON and a monotonic expiry (e.g. k_work_delayable or k_timer with safe work-queue handling). On expiry, set OFF locally without requiring internet, MQTT or the app.
 - STOP has priority; cancel or invalidate the pending timer and force relay OFF. Guard against timer races and stale callbacks.
 - Default all relays to inactive level at power-on/reset, including active-low hardware. Use safe hardware defaults and an independent physical STOP/power cutoff. Verify relay/contactor ratings and appropriate protection for the actual pump.
-- Watchdog, automatic Wi-Fi and MQTT reconnect with backoff, resubscription, DNS and TLS recovery. Reconnect must never turn on the pump. If Wi-Fi fails during a timed run the local timer remains active and stops pump by its deadline; apply a more conservative safe-off policy if the pump requires it.
+- Automatic Wi-Fi and MQTT reconnect with backoff, resubscription and DNS recovery. Reconnect must never turn on the pump. If Wi-Fi fails during a timed run the local timer remains active and stops pump by its deadline; apply a more conservative safe-off policy if the pump requires it. Watchdog and TLS remain future deployment work.
 - Independent local maximum time, dry-run, overload and other hardware safety protection according to installation. Keep command/status feeds private and restrict credentials.
 
 ## 5. Confirmation limitations of the legacy command
