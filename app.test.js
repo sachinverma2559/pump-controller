@@ -9,7 +9,7 @@ test('app DOM bindings exist in the deployed page shell',()=>{
   const script=readFileSync(new URL('./app.js',import.meta.url),'utf8');
   const ids=[...script.matchAll(/\$\('([^']+)'\)/g)].map(match=>match[1]);
   for(const id of ids) assert.ok(html.includes(`id="${id}"`),`Missing #${id} in index.html`);
-  assert.match(html,/src="\.\/app\.js\?v=4"/);
+  assert.match(html,/src="\.\/app\.js\?v=5"/);
 });
 
 test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',async()=>{

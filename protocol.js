@@ -5,6 +5,33 @@ export const STALE_MS = 60000;
 export const FETCH_FRESH_MS = 12000;
 export const ACK_TIMEOUT_MS = 15000;
 
+const OTA_STATES=new Set(['IDLE','CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT',
+  'TRIAL_BOOT','CONFIRMED','ROLLED_BACK','FAILED','INTERRUPTED']);
+const OTA_ID=/^[A-Za-z0-9_-]{1,64}$/;
+
+function validOtaVersion(value) {
+  if(typeof value!=='string'||!/^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,4})$/.test(value))return false;
+  const [major,minor,patch]=value.split('.').map(Number);
+  return major<=255&&minor<=255&&patch<=65535;
+}
+
+export function parseOtaStatus(value) {
+  let d;
+  try { d=typeof value==='string'?JSON.parse(value):value; }
+  catch { return null; }
+  if(!d||typeof d!=='object'||Array.isArray(d)||d.v!==1||
+      typeof d.boot_id!=='string'||!OTA_ID.test(d.boot_id)||
+      typeof d.session_id!=='string'||!OTA_ID.test(d.session_id)||
+      typeof d.request_id!=='string'||(d.request_id!==''&&!OTA_ID.test(d.request_id))||
+      !validOtaVersion(d.current_version)||
+      !(d.target_version===''||validOtaVersion(d.target_version))||
+      !OTA_STATES.has(d.state)||!Number.isInteger(d.progress)||d.progress<0||d.progress>100||
+      typeof d.error!=='string'||typeof d.confirmed!=='boolean')return null;
+  return {bootId:d.boot_id,sessionId:d.session_id,requestId:d.request_id,
+    currentVersion:d.current_version,targetVersion:d.target_version,state:d.state,
+    progress:d.progress,error:d.error,confirmed:d.confirmed};
+}
+
 export function parseStatus(value) {
   let d;
   try { d=typeof value==='string' ? JSON.parse(value) : value; }

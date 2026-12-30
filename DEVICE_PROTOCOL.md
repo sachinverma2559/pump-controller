@@ -13,6 +13,21 @@ The current deployment uses MQTT over TCP (1883); TLS is deferred. Use QoS 1 whe
 
 The PWA uses HTTPS GET on the status feed and HTTPS POST on the command feed. Adafruit IO bridges feed data to MQTT subscribers.
 
+For OTA, the PWA also reads `<username>/feeds/pump-ota-status` and publishes to
+`<username>/feeds/pump-ota-command`. It fetches the same-origin
+`firmware/manifest.json`, checks that the target version is newer than the
+installed version, then asks the operator to confirm. The Adafruit REST POST
+wraps the MQTT payload as `{"value":"<compact JSON string>"}`. The string is:
+
+```json
+{"v":1,"action":"update","version":"1.1.0","request_id":"<uuid-v4>","boot_id":"<current boot_id>","session_id":"<current session_id>","expires_at":<current unix seconds plus 120>}
+```
+
+The page sends one POST and does not retry it automatically. The device must
+still validate time, IDs, pump safety, manifest identity/hash and image
+signature. A successful Adafruit response only confirms that the cloud stored
+the command; the OTA status feed reports the device result.
+
 ## 2. Command parser
 
 The complete payload is an ASCII string. No JSON is expected on the MQTT command feed.
