@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "product": "pump-controller",
+  "hardware": "esp32c3-supermini-r1",
+  "layout": "mcuboot-layout-1",
+  "version": "1.0.2",
+  "filename": "pump-v1.0.2.bin",
+  "size": 805812,
+  "sha256": "6dd490ad53d1d8f7417007bc74bb36638b7561957b92dd928e2443d28868cb0e"
+}
