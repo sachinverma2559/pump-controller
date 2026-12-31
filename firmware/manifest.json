@@ -5,6 +5,6 @@
   "layout": "mcuboot-layout-1",
   "version": "0.0.1",
   "filename": "pump-v0.0.1.bin",
-  "size": 805940,
-  "sha256": "7071d2d178b54292d1b71dadbffaf6b38e4a897ece894f7f2a5de3ecafea0446"
+  "size": 804788,
+  "sha256": "ba36c8c10d918d077885ef076c8e0959d654bea517728f273da44dde1c97a4ee"
 }
