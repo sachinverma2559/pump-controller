@@ -1,25 +1,23 @@
-import { feedUrl, getLatest, postCommand, buildCommand, getOtaManifest, checkOtaArtifact,
-  buildOtaCommand, compareOtaVersions, postOtaCommand, MAX_RUN_SECONDS, ApiError } from './api.js?v=5';
+import { feedUrl, getLatest, postCommand, buildCommand, postOtaUpdate, MAX_RUN_SECONDS, ApiError } from './api.js?v=6';
 import { parseStatus, parseOtaStatus, availability, canStart, makePending, matchAck,
-  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=5';
+  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=6';
 
 const $ = id => document.getElementById(id);
 const SETTINGS = 'pump-controller-v2-settings';
 const COMMAND_STATE = 'pump-controller-v2-command';
-const OTA_REQUEST_STATE = 'pump-controller-v2-ota-request';
 const DEFAULT = {username:'', statusFeed:'pump-input', commandFeed:'pump-command',
   otaStatusFeed:'pump-ota-status', otaCommandFeed:'pump-ota-command', key:'', remember:false, enabled:false};
 let config={...DEFAULT}, record=null, status=null, fetchedAt=null, fetchOk=false, fetchError='', 
   activeRead=null, sending=false, sendingCommand=null, pending=null, outcome=null,
-  nextReadAt=0, rateLimitUntil=0, otaDevice=null, otaManifest=null, otaCheckedAt=null,
-  otaBusy=false, otaMessage='', otaMessageMode='neutral', otaRequest=null, otaCommandPreview='';
+  nextReadAt=0, rateLimitUntil=0, otaDevice=null, otaCheckedAt=null, otaBusy=false,
+  otaMessage='', otaMessageMode='neutral', otaCommandPending=false, otaStateBeforeCommand=null,
+  otaStatusReading=false, nextOtaReadAt=0;
 const readStorage = key => {try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
 const writeStorage = (key,value) => {try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
 const removeStorage = key => {try{localStorage.removeItem(key);}catch{}};
 const scope = () => [config.username,config.statusFeed,config.commandFeed].join('/');
 const configured = () => Boolean(config.username && config.statusFeed && config.commandFeed);
 const otaConfigured = () => Boolean(config.username && config.otaStatusFeed && config.otaCommandFeed);
-const otaScope = () => [config.username,config.otaStatusFeed,config.otaCommandFeed].join('/');
 const readConfig = () => {
   const saved=readStorage(SETTINGS);
   if (saved) {
@@ -44,21 +42,6 @@ function restoreCommand() {
     // A reload never resends a possibly completed POST.
     if (pending.postState==='sending') pending.postState='uncertain';
   }
-}
-function saveOtaRequest() {
-  if(otaRequest) writeStorage(OTA_REQUEST_STATE,{scope:otaScope(),command:otaRequest,startedAt:Date.now()});
-  else removeStorage(OTA_REQUEST_STATE);
-}
-function restoreOtaRequest() {
-  const saved=readStorage(OTA_REQUEST_STATE), command=saved?.command;
-  if(saved?.scope!==otaScope()||!command||command.v!==1||command.action!=='update'||
-      typeof command.request_id!=='string'||typeof command.boot_id!=='string'||
-      typeof command.session_id!=='string'||!Number.isSafeInteger(command.expires_at)) {
-    removeStorage(OTA_REQUEST_STATE);return;
-  }
-  if(Date.now()>command.expires_at*1000+30000) {removeStorage(OTA_REQUEST_STATE);return;}
-  otaRequest=command;
-  otaCommandPreview=JSON.stringify(command,null,2);
 }
 function badge(id,text,mode='neutral') {
   $(id).textContent=text; $(id).className='badge '+mode;
@@ -107,21 +90,27 @@ function finish(kind,message,command=pending?.command) {
 function renderOta() {
   const state=otaDevice?.state??'NOT CHECKED';
   const mode=otaDevice?.state==='FAILED'||otaDevice?.state==='ROLLED_BACK'||otaDevice?.state==='INTERRUPTED'?'error':
-    otaDevice?.confirmed?'success':otaDevice?'pending':'neutral';
+    otaDevice?.confirmed||otaDevice?.state==='UP_TO_DATE'?'success':otaDevice?'pending':'neutral';
   badge('ota-state-badge',state,mode);
-  $('ota-current-version').textContent=otaDevice?.currentVersion??'—';
-  $('ota-available-version').textContent=otaManifest?.version??'—';
   $('ota-progress').textContent=otaDevice?otaDevice.progress+'%':'—';
-  $('ota-device-session').textContent=otaDevice?.sessionId??'—';
   $('ota-checked').textContent=formatDate(otaCheckedAt);
   $('ota-command-feed-label').textContent=config.otaCommandFeed||'—';
   $('ota-status-feed-label').textContent=config.otaStatusFeed||'—';
-  $('ota-check').disabled=!otaConfigured()||!config.key||!config.enabled||otaBusy||sending||Boolean(pending);
-  $('ota-check').textContent=otaBusy?'Checking…':otaRequest?'Refresh OTA status':'Check & install update';
+  const locked=Boolean(otaDevice&&['SCHEDULED','WAITING_FOR_IDLE','WAITING_FOR_NETWORK','CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT'].includes(state));
+  $('ota-check').disabled=!otaConfigured()||!config.key||!config.enabled||otaBusy||otaCommandPending||locked||sending||Boolean(pending);
+  $('ota-check').textContent=otaBusy?'Sending…':locked?'Update in progress':'Request firmware update';
   $('ota-check').classList.toggle('is-loading',otaBusy);
-  $('ota-message').textContent=otaMessage||'Check the release manifest and current device session before requesting an update.';
+  $('ota-refresh').disabled=!otaConfigured()||!config.key||otaStatusReading;
+  const messages={IDLE:'Ready for updates',SCHEDULED:'Update check scheduled in 5 minutes',
+    WAITING_FOR_IDLE:'Waiting for pump to stop',WAITING_FOR_NETWORK:'Waiting for network',
+    CHECKING:'Checking for firmware updates',UP_TO_DATE:'Latest firmware installed',
+    DOWNLOADING:`Downloading firmware — ${otaDevice?.progress??0}%`,VERIFYING:'Verifying firmware',
+    PENDING_REBOOT:'Restarting device',TRIAL_BOOT:'Validating new firmware',
+    CONFIRMED:'Firmware confirmed',ROLLED_BACK:'Previous firmware restored',
+    FAILED:'Firmware update failed'+(otaDevice?.error?': '+otaDevice.error:''),
+    INTERRUPTED:'Update interrupted'};
+  $('ota-message').textContent=otaMessage||messages[state]||'Read firmware update status from the device.';
   $('ota-message').className='message ota-message '+otaMessageMode;
-  $('ota-command-preview').textContent=otaCommandPreview||'—';
 }
 // Always evaluate new status first; app may have been closed during the ACK.
 function checkPending(permitTimeout=true) {
@@ -249,102 +238,42 @@ function fetchLatest() {
   return current.promise;
 }
 
-const OTA_ACTIVE_STATES=new Set(['CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT']);
-const OTA_TERMINAL_STATES=new Set(['CONFIRMED','FAILED','ROLLED_BACK','INTERRUPTED']);
-function finishOtaRequest(device) {
-  if(!otaRequest)return false;
-  if(device.requestId===otaRequest.request_id&&OTA_TERMINAL_STATES.has(device.state)) {
-    const success=device.state==='CONFIRMED'&&device.confirmed;
-    const detail=device.error?` (${device.error})`:'';
-    otaMessage=success?`Device confirmed version ${device.currentVersion}.`:
-      `OTA finished in state ${device.state}${detail}.`;
-    otaMessageMode=success?'success':'error';
-    otaRequest=null;saveOtaRequest();
-    return true;
-  }
-  if(Date.now()>otaRequest.expires_at*1000+30000) {
-    otaMessage='No matching OTA result arrived before the request expired. Check device status before trying again.';
-    otaMessageMode='pending';
-    otaRequest=null;saveOtaRequest();
-    return true;
-  }
-  otaMessage=device.requestId===otaRequest.request_id?
-    `Device reports ${device.state}${device.state==='DOWNLOADING'?` (${device.progress}%)`:''}; check again for the result.`:
-    'Request was sent once. Waiting for the device to report the matching request; it will not be resent.';
-  otaMessageMode='pending';
-  return true;
+async function refreshOtaStatus() {
+  if(!otaConfigured()||!config.key||otaBusy||otaStatusReading)return false;
+  otaStatusReading=true;
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),9000);
+  try {
+    const otaRecord=await getLatest({username:config.username,feed:config.otaStatusFeed,key:config.key},fetch,controller.signal);
+    const device=parseOtaStatus(otaRecord.value);
+    if(!device)throw new Error('OTA status feed does not contain a valid firmware status record.');
+    otaDevice=device;otaCheckedAt=Date.now();otaMessage='';otaMessageMode='neutral';
+    const active=['SCHEDULED','WAITING_FOR_IDLE','WAITING_FOR_NETWORK','CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT','UP_TO_DATE','CONFIRMED','ROLLED_BACK','FAILED','INTERRUPTED'];
+    if(otaCommandPending&&active.includes(device.state)&&device.state!==otaStateBeforeCommand)otaCommandPending=false;
+    render();return true;
+  } catch(error) {
+    otaMessage=controller.signal.aborted?'OTA status request timed out.':error.message;
+    otaMessageMode='error';render();return false;
+  } finally {clearTimeout(timer);otaStatusReading=false;nextOtaReadAt=Date.now()+5000;}
 }
 
 async function checkOtaAndRequest() {
-  if(otaBusy||!otaConfigured()||!config.key||!config.enabled||sending||pending)return;
-  otaBusy=true;otaMessage='Refreshing pump status, OTA status, and the release manifest…';otaMessageMode='pending';render();
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
-  let commandPosted=false;
+  if(otaBusy||otaCommandPending||!otaConfigured()||!config.key||!config.enabled||sending||pending)return;
+  const active=otaDevice&&['SCHEDULED','WAITING_FOR_IDLE','WAITING_FOR_NETWORK','CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT'].includes(otaDevice.state);
+  if(active)return;
+  if(!window.confirm('Send UPDATE to the pump? The device will check for firmware and schedule installation.'))return;
+  otaBusy=true;otaCommandPending=true;otaStateBeforeCommand=otaDevice?.state??'IDLE';
+  otaMessage='Sending update request to Adafruit IO…';otaMessageMode='pending';render();
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),9000);
   try {
-    if(otaRequest) {
-      const otaRecord=await getLatest({username:config.username,feed:config.otaStatusFeed,key:config.key},fetch,controller.signal);
-      const device=parseOtaStatus(otaRecord.value);
-      if(!device)throw new Error('OTA status feed does not contain a valid firmware status record.');
-      otaDevice=device;otaCheckedAt=Date.now();render();
-      finishOtaRequest(device);
-      return;
-    }
-
-    const pumpFresh=await fetchLatest();
-    if(!pumpFresh||!status||availability(record).code!=='recent')
-      throw new Error('A recent pump status is required before an OTA request.');
-    const manifestUrl=new URL('./firmware/manifest.json',document.baseURI).href;
-    const [manifest,otaRecord]=await Promise.all([
-      getOtaManifest(manifestUrl,fetch,controller.signal),
-      getLatest({username:config.username,feed:config.otaStatusFeed,key:config.key},fetch,controller.signal)
-    ]);
-    const device=parseOtaStatus(otaRecord.value);
-    if(!device)throw new Error('OTA status feed does not contain a valid firmware status record.');
-    otaManifest=manifest;otaDevice=device;otaCheckedAt=Date.now();
-    render();
-    await checkOtaArtifact(new URL('./firmware/'+manifest.filename,document.baseURI).href,
-      manifest.size,fetch,controller.signal);
-
-    if(device.bootId!==status.bootId)
-      throw new Error('Pump and OTA status have different boot IDs. Refresh after the device publishes current OTA status.');
-    if(!device.confirmed)
-      throw new Error('The running image is not confirmed yet. Wait for its OTA trial to finish.');
-    if(OTA_ACTIVE_STATES.has(device.state))
-      throw new Error(`The device is already busy with OTA state ${device.state}.`);
-    if(status.fault!==0||status.remainingSeconds!==0||status.relays.some(Boolean))
-      throw new Error('OTA is blocked while a relay is ON, a timer is active, or a device fault is reported.');
-
-    const comparison=compareOtaVersions(manifest.version,device.currentVersion);
-    if(comparison===0) {
-      otaMessage=`Device is already running ${device.currentVersion}; no OTA command was sent.`;
-      otaMessageMode='success';return;
-    }
-    if(comparison<0) {
-      otaMessage=`Manifest version ${manifest.version} is older than installed ${device.currentVersion}; firmware policy does not allow downgrade requests.`;
-      otaMessageMode='error';return;
-    }
-    if(!window.confirm(`Install pump firmware ${manifest.version}? The current version is ${device.currentVersion}. The pump must remain idle while the device checks and installs it.`)) {
-      otaMessage='Update cancelled. No command was sent.';otaMessageMode='neutral';return;
-    }
-
-    const command=buildOtaCommand({version:manifest.version,bootId:device.bootId,sessionId:device.sessionId});
-    otaCommandPreview=JSON.stringify(command,null,2);
-    otaRequest=command;saveOtaRequest();commandPosted=true;render();
-    const receipt=await postOtaCommand({username:config.username,feed:config.otaCommandFeed,key:config.key},
-      command,fetch,controller.signal);
-    otaMessage=`Adafruit accepted request ${command.request_id}. Device acceptance and installation are not confirmed yet; refresh OTA status to follow it.`;
-    otaMessageMode='pending';
-    if(receipt.recordedAt)otaCheckedAt=Date.now();
+    await postOtaUpdate({username:config.username,feed:config.otaCommandFeed,key:config.key},fetch,controller.signal);
+    otaMessage='Adafruit IO accepted UPDATE. Waiting for the device status.';otaMessageMode='pending';
   } catch(error) {
-    if(commandPosted&&error instanceof ApiError&&[400,401,403,404,422,429].includes(error.status)) {
-      otaRequest=null;saveOtaRequest();
-    }
-    otaMessage=controller.signal.aborted?'OTA check timed out. No automatic retry was made.':
-      commandPosted?'OTA POST outcome is uncertain. Refresh OTA status; the command will not be resent.':error.message;
+    otaMessage=controller.signal.aborted?'Update request timed out. Check device status before trying again.':
+      'Update request failed: '+error.message;
     otaMessageMode='error';
-  } finally {
-    clearTimeout(timer);otaBusy=false;render();
-  }
+    // An HTTP rejection is definitive; a transport failure may follow an accepted write.
+    if(error instanceof ApiError)otaCommandPending=false;
+  } finally {clearTimeout(timer);otaBusy=false;render();}
 }
 
 async function execute(command) {
@@ -397,10 +326,11 @@ $('minutes').addEventListener('input',render);
 $('ack-dismiss').addEventListener('click',()=>{outcome=null;saveCommand();render();});
 $('refresh').addEventListener('click',()=>fetchLatest());
 $('ota-check').addEventListener('click',checkOtaAndRequest);
+$('ota-refresh').addEventListener('click',refreshOtaStatus);
 $('settings-toggle').addEventListener('click',()=>showSettings($('settings').hidden));
 $('config-form').addEventListener('submit',event=>{
   event.preventDefault();$('settings-error').textContent='';
-  if(sending||pending||otaBusy||otaRequest){$('settings-error').textContent='Wait for the current command or OTA request outcome before changing settings.';return;}
+  if(sending||pending||otaBusy||otaCommandPending){$('settings-error').textContent='Wait for the current command or OTA request outcome before changing settings.';return;}
   const next={username:$('username').value.trim(),statusFeed:$('status-feed').value.trim(),commandFeed:$('command-feed').value.trim(),
     otaStatusFeed:$('ota-status-feed').value.trim(),otaCommandFeed:$('ota-command-feed').value.trim(),
     key:$('key').value.trim(),remember:$('remember').checked,enabled:$('enable-control').checked};
@@ -423,15 +353,16 @@ $('config-form').addEventListener('submit',event=>{
   render();fetchLatest();
 });
 $('clear').addEventListener('click',()=>{
-  if(sending||pending||otaBusy||otaRequest){$('settings-error').textContent='Wait for the current command or OTA request outcome before clearing settings.';return;}
+  if(sending||pending||otaBusy||otaCommandPending){$('settings-error').textContent='Wait for the current command or OTA request outcome before clearing settings.';return;}
   resetRead();config={...DEFAULT};pending=null;outcome=null;
-  otaDevice=null;otaManifest=null;otaCheckedAt=null;otaCommandPreview='';otaMessage='';
-  removeStorage(SETTINGS);removeStorage(COMMAND_STATE);removeStorage(OTA_REQUEST_STATE);removeStorage('adafruit-feed-reader-v1');
+  otaDevice=null;otaCheckedAt=null;otaMessage='';otaCommandPending=false;otaStateBeforeCommand=null;
+  removeStorage(SETTINGS);removeStorage(COMMAND_STATE);removeStorage('pump-controller-v2-ota-request');removeStorage('adafruit-feed-reader-v1');
   fillSettings();$('settings-error').textContent='';showSettings(true);render();
 });
-readConfig();restoreCommand();restoreOtaRequest();fillSettings();render();
+readConfig();restoreCommand();fillSettings();render();
 if(!configured()||!config.key)showSettings(true);
 if(configured())fetchLatest();
+if(otaConfigured()&&config.key)refreshOtaStatus();
 
 // Poll only in the foreground; fetch immediately when the app is reopened.
 // A pending ACK uses 1 s GET polling; normal status uses 5 s GET polling.
@@ -439,10 +370,15 @@ setInterval(()=>{
   if(document.visibilityState!=='visible')return;
   if(!activeRead && fetchedAt!==null)checkPending();
   if(configured()&&!activeRead&&Date.now()>=Math.max(nextReadAt,rateLimitUntil))fetchLatest();
+  const otaActive=otaDevice&&['SCHEDULED','WAITING_FOR_IDLE','WAITING_FOR_NETWORK','CHECKING','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT'].includes(otaDevice.state);
+  if(otaConfigured()&&config.key&&(otaCommandPending||otaActive)&&Date.now()>=nextOtaReadAt)refreshOtaStatus();
   render();
 },1000);
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'&&configured())fetchLatest();
+  if(document.visibilityState==='visible'){
+    if(configured())fetchLatest();
+    if(otaConfigured()&&config.key)refreshOtaStatus();
+  }
 });
 window.addEventListener('pageshow',event=>{if(event.persisted&&configured())fetchLatest();});
 if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

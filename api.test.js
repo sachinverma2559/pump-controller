@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {feedUrl,getLatest,postCommand,buildCommand,MAX_RUN_SECONDS,ApiError} from './api.js';
+import {feedUrl,getLatest,postCommand,postOtaUpdate,buildCommand,MAX_RUN_SECONDS,ApiError} from './api.js';
 
 const config={username:'sample',feed:'pump-input',key:'fake-test-key'};
 test('GET endpoint and data shape',async()=>{
@@ -37,6 +37,16 @@ test('POST uses exact legacy command, header key, no secret URL',async()=>{
     return {ok:true,json:async()=>({id:'c1',value:'1-20',created_at:'2026-01-01T00:00:00Z'})};
   });
   assert.equal(r.id,'c1');assert.equal(count,1);
+});
+test('OTA update writes only UPDATE to the Adafruit command feed once',async()=>{
+  let count=0;
+  const r=await postOtaUpdate({...config,feed:'pump-ota-command'},async(url,opts)=>{
+    count++;assert.equal(url,'https://io.adafruit.com/api/v2/sample/feeds/pump-ota-command/data');
+    assert.equal(opts.method,'POST');assert.equal(opts.headers['X-AIO-Key'],'fake-test-key');
+    assert.equal(opts.headers['Content-Type'],'application/json');assert.equal(opts.body,'{"value":"UPDATE"}');
+    return {ok:true,json:async()=>({id:'ota1',value:'UPDATE'})};
+  });
+  assert.equal(r.value,'UPDATE');assert.equal(count,1);
 });
 test('STOP sends 1-0; other relay writes disabled',async()=>{
   await postCommand(config,'1-0',async(_,opts)=>{

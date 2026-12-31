@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <title>Water Pump Controller</title>
 </head>
 <body>
@@ -26,24 +26,6 @@
     </div>
     <p id="message" role="status" class="message">Configure the feeds to begin.</p>
     <button id="refresh" class="secondary full" type="button" disabled>Refresh status</button>
-  </section>
-
-  <section class="card ota" aria-labelledby="ota-heading">
-    <div class="row"><h2 id="ota-heading">Firmware update</h2><span id="ota-state-badge" class="badge neutral">NOT CHECKED</span></div>
-    <p id="ota-message" class="message" role="status">Check the release manifest and current device session before requesting an update.</p>
-    <dl class="ota-summary">
-      <div><dt>Installed version</dt><dd id="ota-current-version">—</dd></div>
-      <div><dt>Available version</dt><dd id="ota-available-version">—</dd></div>
-      <div><dt>Progress</dt><dd id="ota-progress">—</dd></div>
-      <div><dt>Device session</dt><dd id="ota-device-session">—</dd></div>
-      <div><dt>Checked</dt><dd id="ota-checked">—</dd></div>
-    </dl>
-    <button id="ota-check" class="primary full" type="button" disabled>Check &amp; install update</button>
-    <p class="note">The page checks the colocated firmware manifest and current device status. It asks before sending one OTA request and never retries a POST automatically.</p>
-    <details class="ota-request-details">
-      <summary>Last OTA request</summary>
-      <pre id="ota-command-preview">—</pre>
-    </details>
   </section>
 
   <section class="card pump" aria-labelledby="pump-heading">
@@ -109,8 +91,18 @@
     <dl><div><dt>Last device report</dt><dd id="recorded">—</dd></div><div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>OTA status feed</dt><dd id="ota-status-feed-label">pump-ota-status</dd></div><div><dt>OTA command feed</dt><dd id="ota-command-feed-label">pump-ota-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
     <p class="message">Raw latest status payload</p><pre id="raw">—</pre>
   </details>
+  <section class="card ota" aria-labelledby="ota-heading">
+    <div class="row"><h2 id="ota-heading">Firmware update</h2><span id="ota-state-badge" class="badge neutral">NOT CHECKED</span></div>
+    <p id="ota-message" class="message" role="status">Read firmware status from Adafruit IO before requesting an update.</p>
+    <dl class="ota-summary">
+      <div><dt>Progress</dt><dd id="ota-progress">—</dd></div>
+      <div><dt>Checked</dt><dd id="ota-checked">—</dd></div>
+    </dl>
+    <div class="ota-actions"><button id="ota-check" class="primary" type="button" disabled>Request firmware update</button><button id="ota-refresh" class="secondary" type="button">Refresh OTA status</button></div>
+    <p class="note">The app sends UPDATE to Adafruit IO and reads progress and results from the OTA status feed. Firmware update scheduling and installation run on the pump, even when this app is closed.</p>
+  </section>
   <footer>Manual start only · Provide an independent physical cutoff for communication failures.</footer>
 </main>
-<script type="module" src="./app.js?v=5"></script>
+<script type="module" src="./app.js?v=6"></script>
 </body>
 </html>

@@ -5,12 +5,12 @@ A plain HTML/CSS/JavaScript PWA for ESP32-C3 and Adafruit IO. No Android SDK, fr
 ## What changed
 - **GET** latest status from `pump-input` on open, refresh, return to foreground, and every 5 seconds while visible (1 second while waiting for ACK).
 - **POST** a manual relay-1 time command (whole minutes converted to seconds, such as `1-120` for 2 minutes) or `1-0` for STOP to `pump-command`.
-- **Check & install update** reads `./firmware/manifest.json`, refreshes `pump-input` and `pump-ota-status`, and sends one `action: "update"` JSON command to `pump-ota-command` only after a newer image, confirmed device, matching boot ID, safe relay state, and user confirmation.
+- OTA management uses Adafruit IO only: it posts the literal `UPDATE` value to `pump-ota-command` and reads firmware-generated JSON from `pump-ota-status`. The device checks its configured firmware source and decides whether an update is available.
 - START duration is limited to 1–60 whole minutes in both the app and firmware.
 - Relay 2–4 command formats are implemented in `buildCommand()`, but their UI controls and network writes are disabled.
 - Distinguishes cloud acceptance from a matching device ACK and latest relay status; records unresolved command outcome across reloads on this browser. Never sends a command on launch, reconnect, timeout or background polling.
 - Optional remembered API key for auto login; stored only in local browser storage after explicit opt-in. Not a secure vault. Use a dedicated Adafruit account on a trusted device. Do not commit credentials. For production, place an authenticated backend between the frontend and Adafruit.
-- Live command sending is disabled by default. START requires recent valid v1 status, OFF state, fault 0, and no pending command. STOP remains available during a reported fault but is disabled when status is offline or unknown. OTA also requires a recent safe pump status and confirmed, non-busy OTA status.
+- Live command sending is disabled by default. START requires recent valid v1 status, OFF state, fault 0, and no pending command. STOP remains available during a reported fault but is disabled when status is offline or unknown. OTA requests are disabled while OTA status is scheduled or active.
 - The connection card shows the latest device report time. A green check marks a reported running pump; a red X marks a failed command; an octagonal overlay locks the controls while pump status is unknown.
 - Current legacy integer 0/1 data is shown in diagnostics but is never interpreted as pump state.
 
@@ -24,9 +24,9 @@ Read DEVICE_PROTOCOL.md first. Use a dummy feed/bench relay with real pump disco
 - POST https://io.adafruit.com/api/v2/{username}/feeds/pump-command/data
 - POST JSON body: {"value":"1-20"} or {"value":"1-0"}
 - GET https://io.adafruit.com/api/v2/{username}/feeds/pump-ota-status/data/last
-- POST https://io.adafruit.com/api/v2/{username}/feeds/pump-ota-command/data with `value` set to the compact OTA command JSON string.
+- POST https://io.adafruit.com/api/v2/{username}/feeds/pump-ota-command/data with JSON body `{"value":"UPDATE"}`.
 
-The OTA button fetches the same-origin `firmware/manifest.json` and checks the matching versioned binary with HEAD before showing a confirmation prompt. It creates a UUID request ID and an expiry 120 seconds ahead, using the latest OTA `boot_id` and `session_id`. Each POST is sent once; an uncertain response is not retried.
+The OTA button sends one `UPDATE` POST to Adafruit IO. The app never fetches a firmware manifest or binary and never retries an OTA POST automatically. It polls the OTA status feed while the device is scheduled or updating.
 
 Cloud acceptance is not device execution. A matching device ACK is best-effort with the legacy string format; if unconfirmed, the UI says unknown and will not retry automatically. See DEVICE_PROTOCOL.md for details.
 
