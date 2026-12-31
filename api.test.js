@@ -18,9 +18,10 @@ test('public GET does not send API key',async()=>{
 test('invalid feed paths and usernames rejected',()=>{
   assert.throws(()=>feedUrl('', 'f'));assert.throws(()=>feedUrl('x','../f'));
 });
-test('all four relay command formats implemented',()=>{
+test('pump and auxiliary relay command formats implemented; relay 2 is reserved',()=>{
   assert.equal(buildCommand(1,20),'1-20');assert.equal(buildCommand(1,0),'1-0');
-  for(let n=2;n<=4;n++){assert.equal(buildCommand(n,1),n+'-1');assert.equal(buildCommand(n,0),n+'-0');}
+  for(const n of [3,4]){assert.equal(buildCommand(n,1),n+'-1');assert.equal(buildCommand(n,0),n+'-0');}
+  assert.throws(()=>buildCommand(2,1));
 });
 test('invalid command values rejected',()=>{
 	assert.equal(MAX_RUN_SECONDS,3600);
@@ -48,12 +49,14 @@ test('OTA update writes only UPDATE to the Adafruit command feed once',async()=>
   });
   assert.equal(r.value,'UPDATE');assert.equal(count,1);
 });
-test('STOP sends 1-0; other relay writes disabled',async()=>{
+test('STOP and relay 3/4 writes are sent; relay 2 is reserved',async()=>{
   await postCommand(config,'1-0',async(_,opts)=>{
     assert.equal(opts.body,'{"value":"1-0"}');return {ok:true,json:async()=>({value:'1-0'})};
   });
-  for(const command of ['2-1','3-0','4-1','1-9999','1-01','1--1'])
+  for(const command of ['2-1','1-9999','1-01','1--1'])
     await assert.rejects(postCommand(config,command,()=>assert.fail('must not send')));
+  for(const command of ['3-1','3-0','4-1','4-0'])
+    await postCommand(config,command,async(_,opts)=>({ok:true,json:async()=>({value:command})}));
 });
 test('no POST without a key',async()=>{await assert.rejects(postCommand({...config,key:''},'1-20',()=>assert.fail('must not send')));});
 test('HTTP errors and network failure never retry',async()=>{

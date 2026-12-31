@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <title>Water Pump Controller</title>
 </head>
 <body>
@@ -23,6 +23,7 @@
     <div id="badge" role="status" class="connection-status neutral">
       <div class="connection-main"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Not configured</span></div>
       <small id="connection-time" class="connection-time">No device report yet</small>
+      <small id="device-boot-time" class="connection-time">Last reboot: —</small>
     </div>
     <p id="message" role="status" class="message">Configure the feeds to begin.</p>
     <button id="refresh" class="secondary full" type="button" disabled>Refresh status</button>
@@ -55,10 +56,9 @@
 
   <section class="card" aria-labelledby="other-heading">
     <h2 id="other-heading">Other relays</h2>
-    <p class="message">Controls are disabled for this release.</p>
-    <div class="other-relay"><div><strong>Relay 2</strong><span id="relay-2-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
-    <div class="other-relay"><div><strong>Relay 3</strong><span id="relay-3-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
-    <div class="other-relay"><div><strong>Relay 4</strong><span id="relay-4-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
+    <p class="message">Relay 2 is reserved for the pump starter circuit.</p>
+    <div class="other-relay"><div><strong>Relay 3</strong><span id="relay-3-status" class="badge neutral">Unknown</span></div><div class="relay-actions"><button id="relay-3-on" class="secondary" disabled type="button">ON</button><button id="relay-3-off" class="secondary" disabled type="button">OFF</button></div></div>
+    <div class="other-relay"><div><strong>Relay 4</strong><span id="relay-4-status" class="badge neutral">Unknown</span></div><div class="relay-actions"><button id="relay-4-on" class="secondary" disabled type="button">ON</button><button id="relay-4-off" class="secondary" disabled type="button">OFF</button></div></div>
   </section>
 
   <section class="card settings" id="settings" hidden aria-labelledby="settings-heading">
@@ -103,6 +103,6 @@
   </section>
   <footer>Manual start only · Provide an independent physical cutoff for communication failures.</footer>
 </main>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

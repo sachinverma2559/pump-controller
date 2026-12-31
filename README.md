@@ -7,7 +7,7 @@ A plain HTML/CSS/JavaScript PWA for ESP32-C3 and Adafruit IO. No Android SDK, fr
 - **POST** a manual relay-1 time command (whole minutes converted to seconds, such as `1-120` for 2 minutes) or `1-0` for STOP to `pump-command`.
 - OTA management uses Adafruit IO only: it posts the literal `UPDATE` value to `pump-ota-command` and reads firmware-generated JSON from `pump-ota-status`. The device checks its configured firmware source and decides whether an update is available.
 - START duration is limited to 1–60 whole minutes in both the app and firmware.
-- Relay 2–4 command formats are implemented in `buildCommand()`, but their UI controls and network writes are disabled.
+- Relay 2 is reserved for the pump starter STOP contact. Relay 3 and 4 have enabled ON/OFF controls.
 - Distinguishes cloud acceptance from a matching device ACK and latest relay status; records unresolved command outcome across reloads on this browser. Never sends a command on launch, reconnect, timeout or background polling.
 - Optional remembered API key for auto login; stored only in local browser storage after explicit opt-in. Not a secure vault. Use a dedicated Adafruit account on a trusted device. Do not commit credentials. For production, place an authenticated backend between the frontend and Adafruit.
 - Live command sending is disabled by default. START requires recent valid v1 status, OFF state, fault 0, and no pending command. STOP remains available during a reported fault but is disabled when status is offline or unknown. OTA requests are disabled while OTA status is scheduled or active.

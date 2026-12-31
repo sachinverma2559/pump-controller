@@ -1,6 +1,6 @@
-import { feedUrl, getLatest, postCommand, buildCommand, postOtaUpdate, MAX_RUN_SECONDS, ApiError } from './api.js?v=6';
+import { feedUrl, getLatest, postCommand, buildCommand, postOtaUpdate, MAX_RUN_SECONDS, ApiError } from './api.js?v=7';
 import { parseStatus, parseOtaStatus, availability, canStart, makePending, matchAck,
-  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=6';
+  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=7';
 
 const $ = id => document.getElementById(id);
 const SETTINGS = 'pump-controller-v2-settings';
@@ -82,6 +82,11 @@ function stopAllowed() {
   return Boolean(configured() && config.key && config.enabled && !sending && fetchOk && status &&
     availability(record).code==='recent');
 }
+function auxiliaryAllowed() {
+  const now=Date.now();
+  return Boolean(configured()&&config.key&&config.enabled&&fetchOk&&status&&fetchedAt!==null&&
+    now-fetchedAt<=12000&&availability(record,now).code==='recent'&&!sending&&!pending);
+}
 function finish(kind,message,command=pending?.command) {
   outcome={kind,message,command:command??'',at:Date.now()};
   pending=null;
@@ -129,6 +134,8 @@ function render() {
   $('recorded').textContent=record?formatDate(record.recordedAt)+(age?' ('+age+')':''):'—';
   $('connection-time').textContent=record?.recordedAt?
     'Last report: '+formatDate(record.recordedAt)+(age?' · '+age:''):'No device report yet';
+  $('device-boot-time').textContent=status?.bootTime>0?
+    'Last reboot: '+formatDate(status.bootTime*1000):'Last reboot: —';
   $('fetched').textContent=formatDate(fetchedAt);
   $('status-feed-label').textContent=config.statusFeed||'—';
   $('command-feed-label').textContent=config.commandFeed||'—';
@@ -153,7 +160,7 @@ function render() {
     connectionStatus('Offline','error');
     $('message').textContent='No recent valid timestamp. Check the device and connection.';
   }
-  for(let i=1;i<=4;i++) {
+  for(const i of [1,3,4]) {
     const value=status?.relays[i-1];
     badge('relay-'+i+'-status',value===undefined?'Unknown':confirmed?(value?'ON':'OFF'):(value?'Last ON':'Last OFF'),
       confirmed?(value?'success':'neutral'):'neutral');
@@ -170,6 +177,11 @@ function render() {
   $('minutes').disabled=!confirmed;
   $('start').disabled=!startAllowed()||!validDuration||Boolean(pending);
   $('stop').disabled=!stopAllowed();
+  for(const relay of [3,4]) {
+    const value=status?.relays[relay-1], allowed=auxiliaryAllowed();
+    $('relay-'+relay+'-on').disabled=!allowed||value===1;
+    $('relay-'+relay+'-off').disabled=!allowed||value===0;
+  }
   $('refresh').disabled=!configured()||Boolean(activeRead)||Date.now()<rateLimitUntil;
   if(sending) $('control-hint').textContent='Sending request. Use physical STOP if urgent.';
   else if(!config.enabled) $('control-hint').textContent='Live control is disabled. Enable it in Settings after firmware testing.';
@@ -303,6 +315,12 @@ async function execute(command) {
     if(document.visibilityState==='visible') fetchLatest();
   }
 }
+async function setAuxRelay(relay,value) {
+  if(!auxiliaryAllowed())return;
+  const command=buildCommand(relay,value);
+  sending=true;sendingCommand=command;render();
+  await execute(command);
+}
 $('start').addEventListener('click',async()=>{
   const seconds=Number($('minutes').value)*60;
   if(!startAllowed()||!Number.isInteger(seconds)||seconds<1||seconds>MAX_RUN_SECONDS) return;
@@ -322,6 +340,10 @@ $('stop').addEventListener('click', async()=>{
   // STOP may supersede a pending START. Never delay STOP for a status query.
   await execute(buildCommand(1,0));
 });
+$('relay-3-on').addEventListener('click',()=>setAuxRelay(3,1));
+$('relay-3-off').addEventListener('click',()=>setAuxRelay(3,0));
+$('relay-4-on').addEventListener('click',()=>setAuxRelay(4,1));
+$('relay-4-off').addEventListener('click',()=>setAuxRelay(4,0));
 $('minutes').addEventListener('input',render);
 $('ack-dismiss').addEventListener('click',()=>{outcome=null;saveCommand();render();});
 $('refresh').addEventListener('click',()=>fetchLatest());

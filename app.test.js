@@ -23,7 +23,7 @@ test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',a
     username:'test-user',statusFeed:'pump-input',commandFeed:'pump-command',remember:true,enabled:true,key:'test-key'
   })]]);
   const requests=[];
-  let seq=0, postFailure=false, raw={v:1,boot_id:'boot-A',ack_seq:0,relays:[0,0,0,0],remaining_seconds:0,fault:0,last_command:'',ack_result:'NONE'};
+  let seq=0, postFailure=false, raw={v:1,boot_id:'boot-A',boot_time:1798693200,ack_seq:0,relays:[0,0,0,0],remaining_seconds:0,fault:0,last_command:'',ack_result:'NONE'};
   let currentRecord=()=>({id:'status-'+seq,value:JSON.stringify(raw),created_at:new Date().toISOString()});
   globalThis.document={getElementById:fakeElement,visibilityState:'visible',addEventListener(){}};
   globalThis.window={confirm:()=>true,addEventListener(){}};
@@ -32,9 +32,11 @@ test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',a
     requests.push({url,method:options.method,body:options.body});
     if(options.method==='GET')return {ok:true,json:async()=>currentRecord()};
     if(postFailure)return {ok:false,status:403};
-    const command=JSON.parse(options.body).value, seconds=Number(command.slice(2));
+    const command=JSON.parse(options.body).value, relay=Number(command[0]), value=Number(command.slice(2));
     seq++;
-    raw={...raw,ack_seq:seq,last_command:command,ack_result:'OK',relays:[seconds?1:0,0,0,0],remaining_seconds:seconds};
+    const relays=raw.relays.slice();
+    if(relay===1)relays[0]=value?1:0;else relays[relay-1]=value;
+    raw={...raw,ack_seq:seq,last_command:command,ack_result:'OK',relays,remaining_seconds:relay===1?value:raw.remaining_seconds};
     return {ok:true,json:async()=>({id:'command-'+seq,value:command,created_at:new Date().toISOString()})};
   };
   const oldInterval=globalThis.setInterval;
@@ -60,6 +62,13 @@ test('open, refresh, timed START, matching ACK, STOP, and legacy status guard',a
     await settle();
     assert.equal(requests.filter(x=>x.method==='POST').at(-1).body,'{"value":"1-0"}');
     assert.equal(fakeElement('pump-state').textContent,'Pump OFF');
+    await fakeElement('relay-3-on').handlers.click();
+    await settle();
+    assert.equal(requests.filter(x=>x.method==='POST').at(-1).body,'{"value":"3-1"}');
+    assert.equal(fakeElement('relay-3-status').textContent,'ON');
+    await fakeElement('relay-4-on').handlers.click();
+    await settle();
+    assert.equal(requests.filter(x=>x.method==='POST').at(-1).body,'{"value":"4-1"}');
     currentRecord=()=>({id:'legacy',value:'1',created_at:new Date().toISOString()});
     await fakeElement('refresh').handlers.click();
     await settle();

@@ -29,11 +29,11 @@ The complete payload is an ASCII string. No JSON is expected on the MQTT command
 |---|---|
 | `1-20` | Turn relay 1 ON for 20 seconds |
 | `1-0` | Stop relay 1 immediately, cancel its timer |
-| `2-1` / `2-0` | Relay 2 ON/OFF (app sends neither in this release) |
-| `3-1` / `3-0` | Relay 3 ON/OFF (app disabled) |
-| `4-1` / `4-0` | Relay 4 ON/OFF (app disabled) |
+| `2-1` / `2-0` | Reserved for the pump starter STOP output; commands are rejected |
+| `3-1` / `3-0` | Relay 3 ON/OFF |
+| `4-1` / `4-0` | Relay 4 ON/OFF |
 
-Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–3600 seconds for timed START, and 0 only for STOP. The app accepts whole minutes and converts them to seconds; the firmware independently enforces the 60-minute cap. Relays 2–4 remain disabled at firmware level until intentionally commissioned.
+Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–3600 seconds for timed START, and 0 only for STOP. The app accepts whole minutes and converts them to seconds; the firmware independently enforces the 60-minute cap. Relay 2 is reserved for the starter STOP pulse; relays 3 and 4 accept explicit ON/OFF commands.
 
 STOP must be legal even if the pump is already OFF or the controller is experiencing a fault. START must be rejected during a fault, while already running, or if required safeguards are unavailable. A duplicate START during an existing run must not extend or restart its timer.
 
@@ -47,6 +47,7 @@ Example immediately after boot (all outputs OFF):
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 0,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -62,6 +63,7 @@ Example immediately after accepting and executing command `1-20`:
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 1,
   "relays": [1, 0, 0, 0],
   "remaining_seconds": 20,
@@ -77,6 +79,7 @@ Example after local timer expiry (do not increment ack_seq because no new comman
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 1,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -92,6 +95,7 @@ Example after accepting STOP `1-0`:
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 2,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -105,6 +109,7 @@ Example after accepting STOP `1-0`:
 |---|---|
 | v | Integer `1`, protocol version |
 | boot_id | Non-empty unique string generated on each boot. Must change after reset. |
+| boot_time | Non-negative Unix timestamp in seconds for the latest device boot; the UI shows it as “Last reboot”. |
 | ack_seq | Non-negative monotonic integer within this boot; initialize 0 and increment once for each newly handled command, successful or rejected. A retransmission identified as duplicate must not re-execute or extend timer. |
 | relays | Four integers, index 0 = relay 1, values strictly 0 or 1. Report the real output state, NOT requested state. If no physical feedback sensor is fitted, this is GPIO/relay command state only. |
 | remaining_seconds | Non-negative integer, seconds left on the local relay 1 timer. Zero when relay 1 OFF. |

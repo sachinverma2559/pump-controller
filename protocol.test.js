@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseStatus,parseOtaStatus,availability,canStart,makePending,matchAck,pendingMessage} from './protocol.js';
 
-const raw={v:1,boot_id:'boot-A',ack_seq:0,relays:[0,0,0,0],remaining_seconds:0,fault:0,last_command:'',ack_result:'NONE'};
+const raw={v:1,boot_id:'boot-A',boot_time:1798693200,ack_seq:0,relays:[0,0,0,0],remaining_seconds:0,fault:0,last_command:'',ack_result:'NONE'};
 const now=Date.parse('2026-12-30T01:00:00Z'), base={id:'r1',recordedAt:new Date(now-1000).toISOString(),value:JSON.stringify(raw)};
 const status=parseStatus(base.value);
 const newer={id:'r2',recordedAt:new Date(now+1000).toISOString()};
@@ -14,6 +14,8 @@ test('strict v1 parser, not raw 0 or 1',()=>{
   assert.equal(parseStatus('{"relay1":1}'),null);
   assert.equal(parseStatus({...raw,relays:[0,2,0,0]}),null);
   assert.equal(parseStatus({...raw,ack_seq:1}),null);
+  const {boot_time,...withoutBootTime}=raw;
+  assert.equal(parseStatus(withoutBootTime),null);
 });
 test('OTA status parser accepts scheduled, waiting, active and terminal states',()=>{
   const ota={v:1,boot_id:'boot-A',session_id:'session-A',request_id:'',current_version:'1.0.0',

@@ -1,6 +1,6 @@
 // Bump the version when the app changes. Never cache API results or commands.
-const CACHE='pump-controller-shell-v6';
-const ASSETS=['./','./index.html','./styles.css?v=6','./app.js?v=6','./api.js?v=6','./protocol.js?v=6','./manifest.webmanifest','./icon.svg'];
+const CACHE='pump-controller-shell-v7';
+const ASSETS=['./','./index.html','./styles.css?v=7','./app.js?v=7','./api.js?v=7','./protocol.js?v=7','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())
 ));

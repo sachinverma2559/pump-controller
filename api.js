@@ -60,16 +60,19 @@ export function buildCommand(relay, value) {
   if (!Number.isInteger(value)) throw new Error('Enter a whole number.');
   if (relay === 1 && (value < 0 || value > MAX_RUN_SECONDS))
     throw new Error('Duration must be 1–' + MAX_RUN_SECONDS + ' seconds (0 is STOP).');
-  if (relay > 1 && value !== 0 && value !== 1) throw new Error('State must be 0 or 1.');
+  if (relay === 2) throw new Error('Relay 2 is reserved for the pump starter circuit.');
+  if ((relay === 3 || relay === 4) && value !== 0 && value !== 1) throw new Error('State must be 0 or 1.');
   return relay + '-' + value;
 }
 
 export async function postCommand({username, feed, key}, command, fetchImpl = globalThis.fetch, signal) {
   if (!key?.trim()) throw new Error('An API key is required to send commands.');
-  // Relays 2–4 have a defined format but are intentionally not enabled.
-  if (typeof command !== 'string' || !/^1-(0|[1-9][0-9]*)$/.test(command) ||
-      buildCommand(1, Number(command.slice(2))) !== command)
-    throw new Error('Only valid relay 1 commands are enabled.');
+  // Relay 2 is reserved for the pump starter; relay 3 and 4 are auxiliary outputs.
+  if (typeof command !== 'string' || !/^(1-(0|[1-9][0-9]*)|[34]-[01])$/.test(command))
+    throw new Error('Only relay 1, 3, and 4 commands are enabled.');
+  const [relay,value]=command.split('-');
+  if (buildCommand(Number(relay),Number(value)) !== command)
+    throw new Error('Invalid relay command.');
   const options = requestOptions(key,signal,'POST');
   options.headers['Content-Type']='application/json';
   options.body=JSON.stringify({value:command});
