@@ -15,7 +15,9 @@ test('strict v1 parser, not raw 0 or 1',()=>{
   assert.equal(parseStatus({...raw,relays:[0,2,0,0]}),null);
   assert.equal(parseStatus({...raw,ack_seq:1}),null);
   const {boot_time,...withoutBootTime}=raw;
-  assert.equal(parseStatus(withoutBootTime),null);
+  assert.equal(parseStatus(withoutBootTime).bootTime,null);
+  assert.equal(parseStatus({...raw,boot_time:'1798693200'}),null);
+  assert.equal(parseStatus({...raw,boot_time:-1}),null);
 });
 test('OTA status parser accepts scheduled, waiting, active and terminal states',()=>{
   const ota={v:1,boot_id:'boot-A',session_id:'session-A',request_id:'',current_version:'1.0.0',

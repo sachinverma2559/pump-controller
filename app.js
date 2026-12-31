@@ -1,6 +1,6 @@
-import { feedUrl, getLatest, postCommand, buildCommand, postOtaUpdate, MAX_RUN_SECONDS, ApiError } from './api.js?v=7';
+import { feedUrl, getLatest, postCommand, buildCommand, postOtaUpdate, MAX_RUN_SECONDS, ApiError } from './api.js?v=9';
 import { parseStatus, parseOtaStatus, availability, canStart, makePending, matchAck,
-  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=7';
+  pendingMessage, ACK_TIMEOUT_MS } from './protocol.js?v=9';
 
 const $ = id => document.getElementById(id);
 const SETTINGS = 'pump-controller-v2-settings';
@@ -97,6 +97,7 @@ function renderOta() {
   const mode=otaDevice?.state==='FAILED'||otaDevice?.state==='ROLLED_BACK'||otaDevice?.state==='INTERRUPTED'?'error':
     otaDevice?.confirmed||otaDevice?.state==='UP_TO_DATE'?'success':otaDevice?'pending':'neutral';
   badge('ota-state-badge',state,mode);
+  $('header-fw-version').textContent='FW: '+(otaDevice?.currentVersion?'v'+otaDevice.currentVersion:'—');
   $('ota-progress').textContent=otaDevice?otaDevice.progress+'%':'—';
   $('ota-checked').textContent=formatDate(otaCheckedAt);
   $('ota-command-feed-label').textContent=config.otaCommandFeed||'—';

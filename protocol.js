@@ -39,7 +39,7 @@ export function parseStatus(value) {
   catch { return null; }
   if (!d || typeof d !== 'object' || d.v!==1 ||
       typeof d.boot_id !== 'string' || !d.boot_id || d.boot_id.length>80 ||
-      !Number.isSafeInteger(d.boot_time) || d.boot_time<0 ||
+      (d.boot_time!==undefined&&(!Number.isSafeInteger(d.boot_time)||d.boot_time<0)) ||
       !Number.isSafeInteger(d.ack_seq) || d.ack_seq<0 ||
       !Array.isArray(d.relays) || d.relays.length!==4 ||
       !d.relays.every(x=>x===0||x===1) ||
@@ -50,7 +50,7 @@ export function parseStatus(value) {
   if (d.ack_seq===0 && (d.last_command!=='' || d.ack_result!=='NONE')) return null;
   if (d.ack_seq>0 && (d.last_command==='' || d.ack_result==='NONE')) return null;
   if (d.relays[0]===0 && d.remaining_seconds!==0) return null;
-  return {v:1,bootId:d.boot_id,bootTime:d.boot_time,ackSeq:d.ack_seq,relays:d.relays.slice(),fault:d.fault,
+  return {v:1,bootId:d.boot_id,bootTime:d.boot_time??null,ackSeq:d.ack_seq,relays:d.relays.slice(),fault:d.fault,
     remainingSeconds:d.remaining_seconds,lastCommand:d.last_command,ackResult:d.ack_result};
 }
 

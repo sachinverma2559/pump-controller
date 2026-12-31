@@ -8,13 +8,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=9">
   <title>Water Pump Controller</title>
 </head>
 <body>
 <main class="shell">
   <header>
-    <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><div><h1>Water pump</h1><p class="eyebrow">Home controller</p></div></div>
+    <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><div><h1>Water pump</h1><p class="eyebrow">Home controller <span id="header-fw-version" class="firmware-version">FW: —</span></p></div></div>
     <button type="button" id="settings-toggle" class="secondary" aria-expanded="false" aria-controls="settings">Settings</button>
   </header>
 
@@ -103,6 +103,6 @@
   </section>
   <footer>Manual start only · Provide an independent physical cutoff for communication failures.</footer>
 </main>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
