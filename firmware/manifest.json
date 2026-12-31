@@ -3,8 +3,8 @@
   "product": "pump-controller",
   "hardware": "esp32c3-supermini-r1",
   "layout": "mcuboot-layout-1",
-  "version": "0.0.6",
-  "filename": "pump-v0.0.6.bin",
+  "version": "0.0.7",
+  "filename": "pump-v0.0.7.bin",
   "size": 804868,
-  "sha256": "8432f456b5897f5c5b1bbbc2e732d42aba1d62bf0771cda670024b498bd24fa0"
+  "sha256": "06a7ae1c2d4d32c88152d379631bd4a855a87d67e1996445e4f827277903e825"
 }
