@@ -4,16 +4,18 @@ A plain HTML/CSS/JavaScript PWA for ESP32-C3 and Adafruit IO. No Android SDK, fr
 
 ## What changed
 - **GET** latest status from `pump-input` on open, refresh, return to foreground, and every 5 seconds while visible (1 second while waiting for ACK).
-- **POST** a manual relay-1 time command (`1-20` for 20 seconds) or `1-0` for STOP to `pump-command`.
-- START duration is limited to 1–60 seconds in both the app and firmware.
-- Relay 2–4 command formats are implemented in `buildCommand()`, but their UI controls and network writes are disabled.
+- **POST** a manual relay-1 time command (whole minutes converted to seconds, such as `1-120` for 2 minutes) or `1-0` for STOP to `pump-command`.
+- OTA management uses Adafruit IO only: it posts the literal `UPDATE` value to `pump-ota-command` and reads firmware-generated JSON from `pump-ota-status`. The device checks its configured firmware source and decides whether an update is available.
+- START duration is limited to 1–60 whole minutes in both the app and firmware.
+- Relay 2 is reserved for the pump starter STOP contact. Relay 3 and 4 have enabled ON/OFF controls.
 - Distinguishes cloud acceptance from a matching device ACK and latest relay status; records unresolved command outcome across reloads on this browser. Never sends a command on launch, reconnect, timeout or background polling.
 - Optional remembered API key for auto login; stored only in local browser storage after explicit opt-in. Not a secure vault. Use a dedicated Adafruit account on a trusted device. Do not commit credentials. For production, place an authenticated backend between the frontend and Adafruit.
-- Live command sending is disabled by default. START is gated until the device reports fresh valid v1 status, OFF state, fault 0, and no pending command. STOP is best-effort and allowed even with stale/unknown status when explicitly enabled and authenticated.
+- Live command sending is disabled by default. START requires recent valid v1 status, OFF state, fault 0, and no pending command. STOP remains available during a reported fault but is disabled when status is offline or unknown. OTA requests are disabled while OTA status is scheduled or active.
+- The connection card shows the latest device report time. A green check marks a reported running pump; a red X marks a failed command; an octagonal overlay locks the controls while pump status is unknown.
 - Current legacy integer 0/1 data is shown in diagnostics but is never interpreted as pump state.
 
 ## Setup and test
-Read DEVICE_PROTOCOL.md first. Implement the firmware contract. Use a dummy feed/bench relay with real pump disconnected to test. Open the app, enter username and feed names, enter test API key locally, and optionally choose Remember key on this device. Enable live command sending only when ready. Save & fetch.
+Read DEVICE_PROTOCOL.md first. Use a dummy feed/bench relay with real pump disconnected to test. Open the app, enter username and feed names (defaults: `pump-input`, `pump-command`, `pump-ota-status`, and `pump-ota-command`), enter the Adafruit API key locally, and optionally choose Remember key on this device. Enable live command sending only when ready. Save & fetch.
 
 **Never place real account keys in source code or Git.** The settings opt-in is for a personal prototype: same-origin scripts and browser compromise can read stored keys. Use a scoped/dedicated account and a server-side proxy for production. The API key is sent only in the HTTPS X-AIO-Key header and never in URL.
 
@@ -21,6 +23,10 @@ Read DEVICE_PROTOCOL.md first. Implement the firmware contract. Use a dummy feed
 - GET https://io.adafruit.com/api/v2/{username}/feeds/pump-input/data/last
 - POST https://io.adafruit.com/api/v2/{username}/feeds/pump-command/data
 - POST JSON body: {"value":"1-20"} or {"value":"1-0"}
+- GET https://io.adafruit.com/api/v2/{username}/feeds/pump-ota-status/data/last
+- POST https://io.adafruit.com/api/v2/{username}/feeds/pump-ota-command/data with JSON body `{"value":"UPDATE"}`.
+
+The OTA button sends one `UPDATE` POST to Adafruit IO. The app never fetches a firmware manifest or binary and never retries an OTA POST automatically. It polls the OTA status feed while the device is scheduled or updating.
 
 Cloud acceptance is not device execution. A matching device ACK is best-effort with the legacy string format; if unconfirmed, the UI says unknown and will not retry automatically. See DEVICE_PROTOCOL.md for details.
 
@@ -42,4 +48,4 @@ Never add any API keys, .env files, or browser credentials. Alternatively use th
 
 GitHub Pages: Settings > Pages > Deploy from a branch > main > / (root) > Save. Wait for the Pages workflow under Actions. A private repository on GitHub Free cannot host GitHub Pages; you must keep it public, use a supported plan, or use a different host. If switching visibility, you may need to re-enable Pages.
 
-The service worker uses network-first app-shell caching; API reads and commands are never cached. If an old PWA is still displayed after deployment, reload the app or close and reopen it after the old service worker releases.
+The service worker uses network-first app-shell caching; API reads and commands are never cached. Publish `index.html`, `app.js`, `api.js`, `protocol.js`, `styles.css`, and `sw.js` together on the Pages branch. The page requests versioned asset URLs so an older cached script cannot be paired with newer markup. After deployment, close and reopen the installed app or hard refresh the page to release an older service worker.

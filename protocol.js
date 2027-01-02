@@ -5,12 +5,41 @@ export const STALE_MS = 60000;
 export const FETCH_FRESH_MS = 12000;
 export const ACK_TIMEOUT_MS = 15000;
 
+const OTA_STATES=new Set(['IDLE','SCHEDULED','WAITING_FOR_IDLE','WAITING_FOR_NETWORK','CHECKING',
+  'UP_TO_DATE','DOWNLOADING','VERIFYING','PENDING_REBOOT','TRIAL_BOOT','CONFIRMED',
+  'ROLLED_BACK','FAILED','INTERRUPTED']);
+const OTA_ID=/^[A-Za-z0-9_-]{1,64}$/;
+
+function validOtaVersion(value) {
+  if(typeof value!=='string'||!/^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,4})$/.test(value))return false;
+  const [major,minor,patch]=value.split('.').map(Number);
+  return major<=255&&minor<=255&&patch<=65535;
+}
+
+export function parseOtaStatus(value) {
+  let d;
+  try { d=typeof value==='string'?JSON.parse(value):value; }
+  catch { return null; }
+  if(!d||typeof d!=='object'||Array.isArray(d)||d.v!==1||
+      typeof d.boot_id!=='string'||!OTA_ID.test(d.boot_id)||
+      typeof d.session_id!=='string'||!OTA_ID.test(d.session_id)||
+      typeof d.request_id!=='string'||(d.request_id!==''&&!OTA_ID.test(d.request_id))||
+      !validOtaVersion(d.current_version)||
+      !(d.target_version===''||validOtaVersion(d.target_version))||
+      !OTA_STATES.has(d.state)||!Number.isInteger(d.progress)||d.progress<0||d.progress>100||
+      typeof d.error!=='string'||typeof d.confirmed!=='boolean')return null;
+  return {bootId:d.boot_id,sessionId:d.session_id,requestId:d.request_id,
+    currentVersion:d.current_version,targetVersion:d.target_version,state:d.state,
+    progress:d.progress,error:d.error,confirmed:d.confirmed};
+}
+
 export function parseStatus(value) {
   let d;
   try { d=typeof value==='string' ? JSON.parse(value) : value; }
   catch { return null; }
   if (!d || typeof d !== 'object' || d.v!==1 ||
       typeof d.boot_id !== 'string' || !d.boot_id || d.boot_id.length>80 ||
+      (d.boot_time!==undefined&&(!Number.isSafeInteger(d.boot_time)||d.boot_time<0)) ||
       !Number.isSafeInteger(d.ack_seq) || d.ack_seq<0 ||
       !Array.isArray(d.relays) || d.relays.length!==4 ||
       !d.relays.every(x=>x===0||x===1) ||
@@ -21,7 +50,7 @@ export function parseStatus(value) {
   if (d.ack_seq===0 && (d.last_command!=='' || d.ack_result!=='NONE')) return null;
   if (d.ack_seq>0 && (d.last_command==='' || d.ack_result==='NONE')) return null;
   if (d.relays[0]===0 && d.remaining_seconds!==0) return null;
-  return {v:1,bootId:d.boot_id,ackSeq:d.ack_seq,relays:d.relays.slice(),fault:d.fault,
+  return {v:1,bootId:d.boot_id,bootTime:d.boot_time??null,ackSeq:d.ack_seq,relays:d.relays.slice(),fault:d.fault,
     remainingSeconds:d.remaining_seconds,lastCommand:d.last_command,ackResult:d.ack_result};
 }
 

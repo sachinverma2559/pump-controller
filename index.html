@@ -5,50 +5,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#143b36">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://io.adafruit.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=9">
   <title>Water Pump Controller</title>
 </head>
 <body>
 <main class="shell">
   <header>
-    <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><div><h1>Water pump</h1><p class="eyebrow">Home controller</p></div></div>
+    <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><div><h1>Water pump</h1><p class="eyebrow">Home controller <span id="header-fw-version" class="firmware-version">FW: —</span></p></div></div>
     <button type="button" id="settings-toggle" class="secondary" aria-expanded="false" aria-controls="settings">Settings</button>
   </header>
 
   <section class="card connection" aria-label="Connection">
-    <div class="row"><h2>Device connection</h2><span id="badge" role="status" class="badge neutral">Not configured</span></div>
-    <dl>
-      <div><dt>Last device report</dt><dd id="recorded">—</dd></div>
-      <div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div>
-    </dl>
+    <div class="row"><h2>Device connection</h2></div>
+    <div id="badge" role="status" class="connection-status neutral">
+      <div class="connection-main"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Not configured</span></div>
+      <small id="connection-time" class="connection-time">No device report yet</small>
+      <small id="device-boot-time" class="connection-time">Last reboot: —</small>
+    </div>
     <p id="message" role="status" class="message">Configure the feeds to begin.</p>
     <button id="refresh" class="secondary full" type="button" disabled>Refresh status</button>
   </section>
 
   <section class="card pump" aria-labelledby="pump-heading">
     <div class="row"><h2 id="pump-heading">Relay 1 · Water pump</h2><span id="relay-1-status" class="badge neutral">Unknown</span></div>
-    <div id="pump-state" class="pump-state" aria-live="polite">Unknown</div>
-    <p id="remaining" class="message">Waiting for a device status report.</p>
-    <label for="seconds">Running duration (seconds)</label>
-    <div class="duration"><input id="seconds" type="number" inputmode="numeric" min="1" max="60" step="1" value="20" required><span>sec</span></div>
-    <div class="actions"><button id="start" class="primary" type="button" disabled>START / चालू</button><button id="stop" class="danger" type="button" disabled>STOP / बंद</button></div>
-    <p id="control-hint" class="message">Control requires a recent, valid firmware status report.</p>
+    <div class="control-stage" id="control-stage">
+      <div class="pump-visual" aria-hidden="true"><span id="pump-on-symbol" class="pump-on-symbol" hidden>✓</span></div>
+      <div id="pump-state" class="pump-state" aria-live="polite">Unknown</div>
+      <p id="remaining" class="message">Waiting for a device status report.</p>
+      <label for="minutes">Running duration (minutes)</label>
+      <div class="duration"><input id="minutes" type="number" inputmode="numeric" min="1" max="60" step="1" value="1" required><span>min</span></div>
+      <div class="actions"><button id="start" class="primary" type="button" disabled>START / चालू</button><button id="stop" class="danger" type="button" disabled>STOP / बंद</button></div>
+      <p id="control-hint" class="message">Control requires a recent, valid firmware status report.</p>
+      <div id="unknown-cover" class="unknown-cover" role="status">
+        <div class="unknown-octagon" aria-hidden="true">?</div>
+        <strong>Pump status unknown</strong>
+        <span>Controls are locked until a recent device report arrives.</span>
+      </div>
+    </div>
     <section class="ack-panel" id="command-panel" aria-label="Last command">
       <div class="row"><h3>Last command</h3><span class="badge neutral" id="ack-badge">None</span></div>
+      <div id="command-symbol" class="command-symbol" hidden><span class="failure-triangle" aria-hidden="true"><span>×</span></span><strong>Command failed</strong></div>
       <p id="command-text" class="message">No command sent.</p>
       <p id="ack-message" class="message" role="status"></p>
+      <button type="button" class="secondary ack-dismiss" id="ack-dismiss" hidden>Dismiss</button>
     </section>
   </section>
 
   <section class="card" aria-labelledby="other-heading">
     <h2 id="other-heading">Other relays</h2>
-    <p class="message">Controls are disabled for this release.</p>
-    <div class="other-relay"><div><strong>Relay 2</strong><span id="relay-2-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
-    <div class="other-relay"><div><strong>Relay 3</strong><span id="relay-3-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
-    <div class="other-relay"><div><strong>Relay 4</strong><span id="relay-4-status" class="badge neutral">Unknown</span></div><div class="actions"><button class="secondary" disabled type="button">ON</button><button class="secondary" disabled type="button">OFF</button></div></div>
+    <p class="message">Relay 2 is reserved for the pump starter circuit.</p>
+    <div class="other-relay"><div><strong>Relay 3</strong><span id="relay-3-status" class="badge neutral">Unknown</span></div><div class="relay-actions"><button id="relay-3-on" class="secondary" disabled type="button">ON</button><button id="relay-3-off" class="secondary" disabled type="button">OFF</button></div></div>
+    <div class="other-relay"><div><strong>Relay 4</strong><span id="relay-4-status" class="badge neutral">Unknown</span></div><div class="relay-actions"><button id="relay-4-on" class="secondary" disabled type="button">ON</button><button id="relay-4-off" class="secondary" disabled type="button">OFF</button></div></div>
   </section>
 
   <section class="card settings" id="settings" hidden aria-labelledby="settings-heading">
@@ -60,12 +70,16 @@
       <input required id="status-feed" type="text" autocomplete="off" spellcheck="false" value="pump-input">
       <label for="command-feed">Command feed key</label>
       <input required id="command-feed" type="text" autocomplete="off" spellcheck="false" value="pump-command">
+      <label for="ota-status-feed">OTA status feed key</label>
+      <input required id="ota-status-feed" type="text" autocomplete="off" spellcheck="false" value="pump-ota-status">
+      <label for="ota-command-feed">OTA command feed key</label>
+      <input required id="ota-command-feed" type="text" autocomplete="off" spellcheck="false" value="pump-ota-command">
       <label for="key">Adafruit API key</label>
       <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter on your trusted device only">
       <label class="check"><input id="remember" type="checkbox"> Remember key on this device (auto login)</label>
       <p class="note">Opt-in only. The key will be stored in this browser's local storage, which is not a secure vault. Use a dedicated Adafruit account and a trusted device. Never commit your key to Git. Leaving this unchecked keeps the key in memory only.</p>
-      <label class="check"><input id="enable-control" type="checkbox"> Enable live command sending</label>
-      <p class="note">Only enable after testing the device firmware with the pump disconnected. STOP is best-effort even if the device is unreachable.</p>
+      <label class="check"><input id="enable-control" type="checkbox"> Enable live pump and OTA commands</label>
+      <p class="note">Only enable after testing the device firmware with the pump disconnected. Pump controls lock when status is unknown or offline; OTA requests require a confirmed idle device.</p>
       <p id="settings-error" class="error-text" role="alert"></p>
       <button class="primary" type="submit">Save &amp; fetch</button>
       <button type="button" class="secondary full" id="clear">Clear saved settings</button>
@@ -74,11 +88,21 @@
 
   <details class="card diagnostics">
     <summary>Device diagnostics</summary>
-    <dl><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
+    <dl><div><dt>Last device report</dt><dd id="recorded">—</dd></div><div><dt>Last fetched from Adafruit</dt><dd id="fetched">—</dd></div><div><dt>Status feed</dt><dd id="status-feed-label">pump-input</dd></div><div><dt>Command feed</dt><dd id="command-feed-label">pump-command</dd></div><div><dt>OTA status feed</dt><dd id="ota-status-feed-label">pump-ota-status</dd></div><div><dt>OTA command feed</dt><dd id="ota-command-feed-label">pump-ota-command</dd></div><div><dt>Boot ID</dt><dd id="boot-id">—</dd></div><div><dt>ACK sequence</dt><dd id="ack-seq">—</dd></div><div><dt>Fault code</dt><dd id="fault">—</dd></div></dl>
     <p class="message">Raw latest status payload</p><pre id="raw">—</pre>
   </details>
-  <footer>Manual start only · Use the physical STOP control if communication fails.</footer>
+  <section class="card ota" aria-labelledby="ota-heading">
+    <div class="row"><h2 id="ota-heading">Firmware update</h2><span id="ota-state-badge" class="badge neutral">NOT CHECKED</span></div>
+    <p id="ota-message" class="message" role="status">Read firmware status from Adafruit IO before requesting an update.</p>
+    <dl class="ota-summary">
+      <div><dt>Progress</dt><dd id="ota-progress">—</dd></div>
+      <div><dt>Checked</dt><dd id="ota-checked">—</dd></div>
+    </dl>
+    <div class="ota-actions"><button id="ota-check" class="primary" type="button" disabled>Request firmware update</button><button id="ota-refresh" class="secondary" type="button">Refresh OTA status</button></div>
+    <p class="note">The app sends UPDATE to Adafruit IO and reads progress and results from the OTA status feed. Firmware update scheduling and installation run on the pump, even when this app is closed.</p>
+  </section>
+  <footer>Manual start only · Provide an independent physical cutoff for communication failures.</footer>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>

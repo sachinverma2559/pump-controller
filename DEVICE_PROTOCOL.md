@@ -13,6 +13,14 @@ The current deployment uses MQTT over TCP (1883); TLS is deferred. Use QoS 1 whe
 
 The PWA uses HTTPS GET on the status feed and HTTPS POST on the command feed. Adafruit IO bridges feed data to MQTT subscribers.
 
+For OTA, the PWA communicates only with Adafruit IO. It POSTs `{"value":"UPDATE"}`
+to `<username>/feeds/pump-ota-command` and GETs the latest value from
+`<username>/feeds/pump-ota-status`. The page does not fetch a firmware manifest
+or binary, compare versions, create request IDs or expiry timestamps, or require
+device boot/session IDs. It sends each POST once and reads progress and results
+from the device-generated status JSON. The device performs firmware discovery,
+validation and download using its configured firmware source.
+
 ## 2. Command parser
 
 The complete payload is an ASCII string. No JSON is expected on the MQTT command feed.
@@ -21,11 +29,11 @@ The complete payload is an ASCII string. No JSON is expected on the MQTT command
 |---|---|
 | `1-20` | Turn relay 1 ON for 20 seconds |
 | `1-0` | Stop relay 1 immediately, cancel its timer |
-| `2-1` / `2-0` | Relay 2 ON/OFF (app sends neither in this release) |
-| `3-1` / `3-0` | Relay 3 ON/OFF (app disabled) |
-| `4-1` / `4-0` | Relay 4 ON/OFF (app disabled) |
+| `2-1` / `2-0` | Reserved for the pump starter STOP output; commands are rejected |
+| `3-1` / `3-0` | Relay 3 ON/OFF |
+| `4-1` / `4-0` | Relay 4 ON/OFF |
 
-Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–60 seconds for timed START, and 0 only for STOP. The app and firmware independently enforce the 60-second cap. Relays 2–4 remain disabled at firmware level until intentionally commissioned.
+Parse the entire byte payload, validate delimiter, length, integer range and reject trailing data. Do not treat a parsing error as zero. Use 1–3600 seconds for timed START, and 0 only for STOP. The app accepts whole minutes and converts them to seconds; the firmware independently enforces the 60-minute cap. Relay 2 is reserved for the starter STOP pulse; relays 3 and 4 accept explicit ON/OFF commands.
 
 STOP must be legal even if the pump is already OFF or the controller is experiencing a fault. START must be rejected during a fault, while already running, or if required safeguards are unavailable. A duplicate START during an existing run must not extend or restart its timer.
 
@@ -39,6 +47,7 @@ Example immediately after boot (all outputs OFF):
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 0,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -54,6 +63,7 @@ Example immediately after accepting and executing command `1-20`:
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 1,
   "relays": [1, 0, 0, 0],
   "remaining_seconds": 20,
@@ -69,6 +79,7 @@ Example after local timer expiry (do not increment ack_seq because no new comman
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 1,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -84,6 +95,7 @@ Example after accepting STOP `1-0`:
 {
   "v": 1,
   "boot_id": "boot-7f14a3c2",
+  "boot_time": 1798693200,
   "ack_seq": 2,
   "relays": [0, 0, 0, 0],
   "remaining_seconds": 0,
@@ -97,6 +109,7 @@ Example after accepting STOP `1-0`:
 |---|---|
 | v | Integer `1`, protocol version |
 | boot_id | Non-empty unique string generated on each boot. Must change after reset. |
+| boot_time | Non-negative Unix timestamp in seconds for the latest device boot; the UI shows it as “Last reboot”. |
 | ack_seq | Non-negative monotonic integer within this boot; initialize 0 and increment once for each newly handled command, successful or rejected. A retransmission identified as duplicate must not re-execute or extend timer. |
 | relays | Four integers, index 0 = relay 1, values strictly 0 or 1. Report the real output state, NOT requested state. If no physical feedback sensor is fitted, this is GPIO/relay command state only. |
 | remaining_seconds | Non-negative integer, seconds left on the local relay 1 timer. Zero when relay 1 OFF. |
@@ -109,6 +122,8 @@ Current fault codes: `1` means the low-water input is open or unreadable; `2` me
 On each successful execution or rejection, publish a fresh complete status snapshot immediately. Publish immediately on output change, timer expiry, fault/clear, boot, and MQTT reconnect. Publish the same complete snapshot every 15 seconds as heartbeat, including the latest ACK fields until a new command is processed. The latest status must reflect the actual output state when published.
 
 Use the server-generated Adafruit data record timestamp as heartbeat receipt time; the app does not require the ESP32's wall-clock time for this version. The app marks status recent up to 30 seconds old, stale at 30–60 seconds, and unreachable beyond 60 seconds. Publish only recent current snapshots; never backfill old reports in a way that makes them look like new heartbeats.
+
+The website disables both START and STOP, along with the duration input, whenever the pump status is unknown, stale, or offline. A reported fault blocks START but still permits STOP while status is recent. An independent physical cutoff is needed when communication fails.
 
 ## 4. Zephyr design
 
@@ -135,7 +150,7 @@ Keep the actual pump electrically disconnected or use a dedicated dummy test dev
 3. Wait for local timer expiry; verify GPIO OFF and status publish, with ACK sequence unchanged.
 4. Start again then press STOP; verify 1-0, immediate OFF, and new ACK.
 5. Test invalid duration and fault; verify rejection and no action.
-6. Disconnect Wi-Fi during a run; verify local timer stops relay. Verify START disables on stale status and reconnection never restarts relay.
+6. Disconnect Wi-Fi during a run; verify local timer stops relay. Verify both website controls disable on stale status and reconnection never restarts relay.
 7. Reset during a run; verify pin safe OFF, new boot_id and no replay.
 8. Test duplicate delivery/reconnect and command timeouts; verify no extension or automatic retransmission.
 9. Confirm STOP works independently of the app, then run a sustained reliability test before connecting the real pump.
